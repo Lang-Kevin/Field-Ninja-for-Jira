@@ -475,4 +475,14 @@ describe('listMainPanels', () => {
     const slots = ['#s-sim', '#s-forms'].map((q) => document.querySelector(q)!);
     expect(all.filter((f) => !f.id.startsWith('main:') && slots.some((s) => s.contains(f.node)))).toEqual([]);
   });
+
+  it('withMainPanels rejects an over-wide slot that also holds a protected field', () => {
+    document.body.innerHTML =
+      `<div id="col">${pad}<div id="big"><div data-testid="issue-field-summary" aria-label="Summary">Title</div>${formsSlot}</div></div>`;
+    const main = listMainPanels(document.body);
+    expect(main.find((p) => p.id === 'main:forms')?.containerNode.id).toBe('big');
+    const all = withMainPanels([...listFields(document.body), ...listPanels(document.body)], main);
+    expect(all.some((f) => f.id === 'main:forms')).toBe(false);
+    expect(all.some((f) => f.protected)).toBe(true);
+  });
 });

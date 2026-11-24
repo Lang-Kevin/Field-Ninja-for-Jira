@@ -749,7 +749,13 @@ export function listMainPanels(root?: ParentNode): FieldMeta[] {
     .map(({ id, label, node, slot }) => ({ id, label, node, containerNode: slot, protected: false }));
 }
 
-/** `main` + every `others` entry whose node is not inside a main panel's slot. */
+/** Surviving `main` (slots that are not body/html and hold no protected field) + every `others` entry outside them. */
 export function withMainPanels(others: FieldMeta[], main: FieldMeta[]): FieldMeta[] {
-  return [...main, ...others.filter((o) => !main.some((m) => m.containerNode.contains(o.node)))];
+  const ok = main.filter(
+    (m) =>
+      m.containerNode !== document.body &&
+      m.containerNode !== document.documentElement &&
+      !others.some((o) => o.protected && m.containerNode.contains(o.node)),
+  );
+  return [...ok, ...others.filter((o) => !ok.some((m) => m.containerNode.contains(o.node)))];
 }

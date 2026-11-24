@@ -33,9 +33,11 @@ import type { FieldMeta } from '../types/field-meta';
 const RESCAN_DEBOUNCE_MS = 300;
 
 /**
- * Combines listFields() (native Jira fields) and listPanels() (third-party
- * sidebar app panels, e.g. Automation/Tempo) into the single field list used
+ * Combines listFields() (native Jira fields), listPanels() (third-party
+ * sidebar app panels, e.g. Automation/Tempo), listControls() (issue-header
+ * controls) and listMainPanels() (main-column panels) into the single list used
  * everywhere this content script needs "all hideable things on the page".
+ * Main panels win: scanner hits inside a main panel's slot are dropped.
  */
 function listAll(root?: ParentNode): FieldMeta[] {
   const byId = new Map<string, FieldMeta>();

@@ -20,6 +20,11 @@
   display: none !important;
 }
 
+[data-jfv-collapsed='true'] {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
 .jfv-field-toggle {
   display: inline-flex;
   align-items: center;

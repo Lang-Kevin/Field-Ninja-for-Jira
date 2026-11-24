@@ -23,7 +23,7 @@ import {
 } from '../lib/storage-service';
 import { makeScopeKey, fieldLabelKey, tabCacheKey, sectionCacheKey } from '../types/prefs';
 import type { ActivationStore } from '../types/prefs';
-import { computeVisibilityDiff, computeHiddenSelectors, computeHiddenTabs, computeHiddenSections, syncHiddenStylesheet, syncCoverStyle, writeHiddenAttr } from '../lib/visibility-engine';
+import { computeVisibilityDiff, computeHiddenSelectors, computeHiddenTabs, computeHiddenSections, syncHiddenStylesheet, syncCoverStyle, syncCollapsedWrappers, writeHiddenAttr } from '../lib/visibility-engine';
 import { mountFieldToggle } from '../lib/ui-overlay';
 import { observeRoot, markOwnMutation } from '../lib/dom-observer';
 import { isGetFieldsMessage } from '../types/messages';
@@ -88,6 +88,7 @@ function applyCoverStyle(): void {
 function teardownPageEffects(): void {
   syncHiddenStylesheet([]);
   syncCoverStyle(null);
+  syncCollapsedWrappers([]);
   markOwnMutation(() => {
     for (const node of Array.from(document.querySelectorAll('[data-jfv-hidden="true"]'))) {
       node.removeAttribute('data-jfv-hidden');
@@ -493,6 +494,10 @@ async function render(fields: FieldMeta[], skipToggleRemount = false): Promise<v
       }
 
     });
+    syncCollapsedWrappers([
+      ...fields.filter((f) => !f.protected && hiddenSet.has(f.id)).map((f) => f.containerNode),
+      ...hiddenSectionNodes,
+    ]);
   } catch {
     // Never let a render-cycle failure crash the content script.
   }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
-import { listFields, listPanels, listSections, listUndetectedCandidates } from '../../src/lib/field-registry';
+import { listFields, listPanels, listMainPanels, withMainPanels, listSections, listUndetectedCandidates } from '../../src/lib/field-registry';
 import { JIRA_SELECTORS } from '../../src/lib/jira-selectors';
 
 function loadFixtureIntoDom(fileName: string): void {
@@ -426,5 +426,53 @@ describe('listUndetectedCandidates', () => {
     const candidates = listUndetectedCandidates(document.body, []);
     const dupes = candidates.filter((c) => c.labelText === 'Duplicate Field');
     expect(dupes).toHaveLength(1);
+  });
+});
+
+describe('listMainPanels', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  const pad = '<div style="display:none"></div>'.repeat(4);
+  const formsSlot = '<div id="s-forms"><div data-testid="issue.views.issue-base.content.proforma-forms"><div><div data-testid="proforma-panel-in-issue-view-ui.section-heading">Attached forms</div><div data-testid="proforma-panel-in-issue-view-ui.ui.jira-issue-view.jira-form-list">card</div></div></div></div>';
+  const opsSlot = '<div id="s-ops"><div><div><div><div><span data-testid="ops-agent-discoverability.ops-expert-logo"></span></div><div><h2>T</h2></div></div><div><button>x</button></div></div><div><ul><li><button>a</button></li></ul></div></div></div>';
+  const similarSlot = (extra = '') => `<div id="s-sim"><div><div><div>T</div><div role="region"><button data-testid="smart-related-issues-panel.ui.similar-incidents.header.expander.expand-button">v</button></div></div>${extra}</div></div>`;
+  const stack = (slots: string) => `<div><div id="stack">${pad}${slots}</div></div>`;
+
+  it('lists the three main panels with fixed ids, labels and slot containers', () => {
+    document.body.innerHTML = stack(similarSlot() + opsSlot + formsSlot);
+    const panels = listMainPanels(document.body);
+    expect(panels.map((p) => [p.id, p.label, p.containerNode.id])).toEqual([
+      ['main:similar-incidents', 'Similar incidents', 's-sim'],
+      ['main:ops-expert', 'Ops Expert (Accelerate incident resolution)', 's-ops'],
+      ['main:forms', 'Forms', 's-forms'],
+    ]);
+  });
+
+  it('returns nothing when no anchor or no stack exists', () => {
+    document.body.innerHTML = '<div><span data-testid="ops-agent-discoverability.ops-expert-logo"></span></div>';
+    expect(listMainPanels(document.body)).toEqual([]);
+    document.body.innerHTML = '<div>x</div>';
+    expect(listMainPanels(document.body)).toEqual([]);
+  });
+
+  it("rejects a slot holding another entry's anchor", () => {
+    document.body.innerHTML = stack(
+      '<div><div data-testid="issue.views.issue-base.content.proforma-forms"></div><span data-testid="ops-agent-discoverability.ops-expert-logo"></span></div>',
+    );
+    expect(listMainPanels(document.body)).toEqual([]);
+  });
+
+  it('withMainPanels drops scanner hits inside a main panel (expanded similar incidents)', () => {
+    document.body.innerHTML =
+      stack(similarSlot('<div data-testid="smart-related-issues-panel.ui.similar-incidents.list.item-panel">i</div>') + formsSlot) +
+      '<div data-testid="issue-field-priority"><label>Priority</label></div>';
+    const all = withMainPanels([...listFields(document.body), ...listPanels(document.body)], listMainPanels(document.body));
+    expect(all.filter((f) => f.id === 'main:similar-incidents')).toHaveLength(1);
+    expect(all.filter((f) => f.id === 'main:forms')).toHaveLength(1);
+    expect(all.some((f) => f.label === 'Priority')).toBe(true);
+    const slots = ['#s-sim', '#s-forms'].map((q) => document.querySelector(q)!);
+    expect(all.filter((f) => !f.id.startsWith('main:') && slots.some((s) => s.contains(f.node)))).toEqual([]);
   });
 });

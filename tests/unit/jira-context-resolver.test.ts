@@ -291,8 +291,24 @@ describe('preview-panel root', () => {
   it('is an empty fragment without the panel, and document on /browse/', () => {
     document.body.innerHTML = '<div data-testid="platform-board-kit.ui.column"></div>';
     setLocation('/issues', '?selectedIssue=ABC-1');
+    expect(getIssueRoot()).toBeInstanceOf(DocumentFragment);
     expect(getIssueRoot().querySelectorAll('*')).toHaveLength(0);
     setLocation('/jira/browse/ABC-1');
     expect(getIssueRoot()).toBe(document);
+  });
+
+  it('prefers the modal over the preview panel when both exist', () => {
+    document.body.innerHTML =
+      '<div data-testid="issue.views.issue-details.issue-modal.modal-dialog"><section data-testid="preview-panels.preview-panel"></section></div>';
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    expect((getIssueRoot() as Element).getAttribute('data-testid')).toBe('issue.views.issue-details.issue-modal.modal-dialog');
+  });
+
+  it('scopes to the preview panel with an old-layout body and still scans the legacy field', () => {
+    loadFixtureIntoDom('jira-work-item-preview-legacy.html');
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    const root = getIssueRoot() as Element;
+    expect(root.getAttribute('data-testid')).toBe('preview-panels.preview-panel');
+    expect(listFields(root)).toHaveLength(1);
   });
 });

@@ -73,8 +73,10 @@ const ISSUE_KEY_SHAPE_REGEX = /^[A-Z][A-Z0-9]*-\d+$/;
 // uses the same query param but has no modal at all — the detail view renders
 // inline as the issue-layout container. Modal selectors are tried first (on
 // boards the modal is the correct, narrower scope; the issue-layout container
-// lives inside it), then the issue-layout container as a fallback for the
-// navigator. Ordered fallback: a Jira markup change degrades to an empty
+// lives inside it), then the new-layout preview panel
+// (`preview-panels.preview-panel`, used by board/backlog/navigator previews),
+// then the issue-layout container as a fallback for the old-layout navigator.
+// Order: modal, preview panel, issue-layout. Ordered fallback: a Jira markup change degrades to an empty
 // fragment (no fields found) rather than scanning `document` — confirmed live as
 // `issue.views.issue-details.issue-modal.modal-dialog` (board) and
 // `issue.views.issue-details.issue-layout.issue-layout` (issue navigator).

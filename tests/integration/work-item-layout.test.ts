@@ -24,8 +24,13 @@ describe('work-item layout', () => {
 
   async function open(url: string): Promise<Page> {
     const page = await ctx.browser.newPage();
-    await page.goto(url, { waitUntil: 'networkidle0' });
-    await page.waitForSelector('.jfv-field-toggle', { timeout: 5000 });
+    try {
+      await page.goto(url, { waitUntil: 'networkidle0' });
+      await page.waitForSelector('.jfv-field-toggle', { timeout: 5000 });
+    } catch (e) {
+      await page.close();
+      throw e;
+    }
     return page;
   }
   const previewUrl = (f: string) => `${ctx.fixtureServer.url}/issues?fixture=${f}&selectedIssue=DEV-1`;
@@ -58,8 +63,9 @@ describe('work-item layout', () => {
       chrome.storage.sync.set({ 'jiraFieldVisibility:v4:localhost:TEST': { unknown: ['id_customfield_10001'] } }),
     );
     await seed.close();
-    const page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
+    let page: Page | undefined;
     try {
+      page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
       await page.waitForFunction(
         () => {
           const row = document.querySelector('[data-testid="work-item-field.multi-select.customfield_10001.admin-pinned-field"]');
@@ -68,7 +74,7 @@ describe('work-item layout', () => {
         { timeout: 5000 },
       );
     } finally {
-      await page.close();
+      await page?.close();
       const clean = await ctx.browser.newPage();
       await clean.goto(`chrome-extension://${ctx.extensionId}/popup.html`);
       await clean.evaluate(() => chrome.storage.sync.remove('jiraFieldVisibility:v4:localhost:TEST'));
@@ -89,7 +95,9 @@ describe('work-item layout', () => {
       await new Promise((r) => setTimeout(r, 600));
       expect(await d(row)).toEqual(['none']);
       for (const id of ['reporter.admin-pinned-field', 'duedate.admin-pinned-field', 'customfield_10001.admin-pinned-field']) {
-        expect(await d(`[data-testid$=".${id}"]`)).not.toContain('none');
+        const got = await d(`[data-testid$=".${id}"]`);
+        expect(got).toHaveLength(1);
+        expect(got).not.toContain('none');
       }
       expect(await d(GROUP)).toEqual(['block', 'block']);
       expect(await d(DETAILS)).not.toContain('none');
@@ -126,7 +134,7 @@ describe('work-item layout', () => {
     const page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
     try {
       const n = await page.$$eval('[aria-label="Hide Field F field"]', (b) => b.length);
-      expect(n).toBeGreaterThan(0);
+      expect(n).toBe(1);
     } finally {
       await page.close();
     }

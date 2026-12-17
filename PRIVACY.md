@@ -23,7 +23,8 @@ In `storage.local` (stays on this device):
 - A cache of field, tab and section names read from the Jira page, used only
   to list fields in the popup and options page.
 
-Export files you create contain the site hostname and project keys.
+Export files you create contain your preferences and settings, including the
+site hostname, project keys, issue-type names and hidden field ids.
 
 ## What the extension does NOT do
 
@@ -36,8 +37,8 @@ Export files you create contain the site hostname and project keys.
 
 ## Where it runs
 
-The content script loads on Jira Cloud pages matching these patterns, and
-stays inert until you activate a site+project with "Enable here":
+The content script loads on Jira Cloud pages matching these patterns. It makes
+no changes to the page until you activate a site+project with "Enable here":
 
 - `https://*.atlassian.net/browse/*`
 - `https://*.atlassian.net/jira/*`
@@ -47,9 +48,10 @@ stays inert until you activate a site+project with "Enable here":
 
 - `storage` — to save your preferences, activated scopes and settings, and
   the local name cache described above.
-- `scripting` — to re-inject the extension's own bundled content script into
-  already-open matching Jira tabs after install, update or activation. Only
-  files shipped inside the extension are injected.
+- `scripting` — to load the extension's own bundled content script into a
+  matching Jira tab that does not have it yet: when such a tab is opened or
+  switched to, and after install, update or browser start. Only code shipped
+  inside the extension is injected.
 - Host access to `https://*.atlassian.net/*` — so the content script can run
   on the Jira Cloud pages above and adjust the visibility of elements
   already present in the page.

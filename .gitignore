@@ -36,3 +36,4 @@ field-ninja.xpi
 .superpowers/
 .vitest/
 tests/tenant.local.json
+tests/tenant.json

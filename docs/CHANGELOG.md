@@ -4,7 +4,11 @@ Format: gruppiert nach Feature/Milestone, nicht nach Einzel-Commit. Commit-Hashe
 
 ## [Unreleased]
 
-Hand-off build `0.4.7` (`manifest.json`/`package.json`).
+Hand-off build `0.4.8` (`manifest.json`/`package.json`).
+
+- fix(security): persisted hidden tab and section test ids are now CSS-escaped when the hide rules are built (`testIdSelector`); an id containing quotes or backslashes could previously break the rule.
+- docs(privacy): `PRIVACY.md` and `docs/STORE-LISTING.md` now match the code (activated scopes and settings in `storage.sync`, local name cache in `storage.local`, manifest match patterns, `scripting` purpose, export contents); listing version 0.4.8.
+- chore: `license` in `package.json`/`package-lock.json` set to MIT (matches `LICENSE`); `tests/tenant.json` gitignored.
 
 - fix(scan): old-layout service-desk issues — rich-text and select fields in the main column had no toggle of their own (one toggle sat on the whole tab content); each now gets its own container. A container is no longer widened past a block that holds another custom field or another Jira per-field wrapper (covers custom fields and Jira's per-field wrapper; other label-less system fields are unchanged).
 - fix(scan): old-layout service-desk issues — no toggles on unnamed "panel" chrome (side panel, avatar, breadcrumb, expand button); the request details block is one hideable panel `Request details` (`main:request-details`).

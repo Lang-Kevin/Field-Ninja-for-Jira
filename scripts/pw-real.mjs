@@ -7,8 +7,8 @@
 // Usage:
 //   node scripts/pw-real.mjs [host] [--headed] [--keep] [--tenant=<file>]
 //
-// The projects, issue keys and custom fields come from tests/tenant.json
-// (written by scripts/jira-seed.mjs); the assertions live in e2e-checks.mjs and
+// The projects, issue keys and custom fields come from the tenant file
+// (tests/tenant.local.json, template tests/tenant.example.json); the assertions live in e2e-checks.mjs and
 // are shared verbatim with the Firefox runner.
 //
 // Runs headless by default, so it never opens a window on your desktop. Only if

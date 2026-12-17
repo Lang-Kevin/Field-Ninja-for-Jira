@@ -28,7 +28,7 @@ Klassisches WebDriver (geckodriver/Marionette) kennt diese Einschränkung nicht 
 
 ## Global Constraints
 
-- **Test-Tenant:** ausschließlich `fieldninjaforjira.atlassian.net`. Kein schreibender Script-Lauf gegen einen anderen Host.
+- **Test-Tenant:** ausschließlich `<retired test site>`. Kein schreibender Script-Lauf gegen einen anderen Host.
 - **Kein `src/`-Change.** Dieser Umbau berührt nur `scripts/`, `package.json`, `docs/`. HR-18 bleibt gültig: kein Test-Bypass in Produktivcode.
 - **Keine neue Runtime-Dependency.** Dieser Plan hebt die „keine neuen Dependencies"-Regel des Vorgängerplans **ausschließlich für `devDependencies`** auf: erlaubt ist `selenium-webdriver` (^4.27). Ein separates `geckodriver`-Paket wird **nicht** installiert — Selenium Manager (in `selenium-webdriver` ≥ 4.6 enthalten) lädt den Treiber selbst.
 - **Secrets:** `auth.json` (echter API-Token + Passwort) ist gitignored und darf nie committet, kopiert, geloggt oder in ein Artefakt geschrieben werden. `JIRA_EMAIL`/`JIRA_API_TOKEN` kommen aus der Umgebung.

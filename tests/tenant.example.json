@@ -1,0 +1,9 @@
+{
+  "host": "your-site.atlassian.net",
+  "autoLogin": false,
+  "e2e": { "projects": ["PROJA", "PROJB"] },
+  "projects": {
+    "PROJA": { "sampleIssues": { "Task": "PROJA-1", "Bug": "PROJA-2" } },
+    "PROJB": { "sampleIssues": { "Task": "PROJB-1" } }
+  }
+}

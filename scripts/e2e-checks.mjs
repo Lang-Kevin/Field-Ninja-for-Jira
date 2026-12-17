@@ -1,5 +1,5 @@
-// Browser-agnostic e2e assertions for Field Ninja, run against the seeded test
-// tenant (see scripts/jira-seed.mjs + tests/tenant.json). Both launchers
+// Browser-agnostic e2e assertions for Field Ninja, run against the site named in
+// the local tenant file (tests/tenant.local.json). Both launchers
 // (Chrome/playwright, Firefox/puppeteer-BiDi) implement the same `driver` shape
 // and call runChecks() — so a Chrome/Firefox behaviour divergence shows up as a
 // differing pass list, not as two drifting scripts.
@@ -23,7 +23,8 @@ export async function runChecks(d, tenant) {
 
   const ORIGIN = `https://${tenant.host}`;
   // Two projects: the first needs two sample issues of different types, the second one.
-  const [PK, SK] = tenant.e2e?.projects ?? ['FNCM', 'FNTM'];
+  const [PK, SK] = tenant.e2e?.projects ?? Object.keys(tenant.projects ?? {}).slice(0, 2);
+  if (!PK || !SK) throw new Error('tenant file needs two projects (e2e.projects or projects)');
   const CM = tenant.projects[PK]?.sampleIssues;
   const TM = tenant.projects[SK]?.sampleIssues;
   if (!CM || !TM) throw new Error(`tenant file lacks projects.${PK}/${SK}.sampleIssues`);
@@ -48,7 +49,7 @@ export async function runChecks(d, tenant) {
   // otherwise carry an activation over and silently invert check 1.
   await d.evalInExt(() => chrome.storage.sync.clear());
 
-  // --- FNCM Task: activation + hiding ---------------------------------------
+  // --- primary project Task: activation + hiding -----------------------------
   const issue = await d.newPage();
   await d.goto(issue, `${ORIGIN}/browse/${taskKey}`);
   await d.wait(issue, SETTLE);
@@ -198,7 +199,7 @@ export async function runChecks(d, tenant) {
   check('12 bare /issues -> no [jfv] error', bareErrs.length === 0, bareErrs.join(' | '));
   await d.close(bare);
 
-  // --- FNTM: separate scope --------------------------------------------------
+  // --- second project: separate scope ----------------------------------------
   const tm = await d.newPage();
   await d.goto(tm, `${ORIGIN}/browse/${tmKey}`);
   await d.wait(tm, SETTLE);

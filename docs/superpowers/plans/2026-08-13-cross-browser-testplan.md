@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a repeatable, mostly-headless end-to-end test suite for Field Ninja for Jira that runs the real built extension against a real Jira tenant (`fieldninjaforjira.atlassian.net`) in both Chrome and Firefox, with the tenant itself provisioned by script.
+**Goal:** Build a repeatable, mostly-headless end-to-end test suite for Field Ninja for Jira that runs the real built extension against a real Jira tenant (`<retired test site>`) in both Chrome and Firefox, with the tenant itself provisioned by script.
 
 **Architecture:** Three layers, each in its own file. (1) `scripts/jira-seed.mjs` provisions the test tenant idempotently over the Jira REST API. (2) `scripts/e2e-checks.mjs` holds the browser-agnostic assertion suite behind a tiny page-driver adapter. (3) Two thin launchers — `scripts/pw-real.mjs` (existing, Chrome, playwright-core, refactored to consume the shared suite) and `scripts/e2e-firefox.mjs` (new, Puppeteer WebDriver-BiDi, headless Firefox, temp-addon install with a pinned `moz-extension://` UUID).
 
@@ -14,7 +14,7 @@
 
 The repo already has strong offline coverage: 7 vitest unit specs and 10 Puppeteer integration specs driving static Jira fixtures (`tests/fixtures/*.html`) with the unpacked `dist/` loaded. What it has never had is a stable **real-tenant** target. `scripts/pw-real.mjs` exists and does the right thing (headless Chrome, real login, real DOM), but it points at an arbitrary tenant, discovers projects by scraping markup, and has zero Firefox counterpart — so `dist-firefox/` (shipped since 0.4.0) has never been verified end-to-end at all.
 
-The user has now provided a disposable tenant, `https://fieldninjaforjira.atlassian.net`, explicitly safe to write to. That makes the missing layer buildable: a seeded, known-shape tenant turns `pw-real.mjs`'s guesswork into deterministic assertions, and the same assertion suite can then be pointed at Firefox to prove build parity.
+The user has now provided a disposable tenant, `https://<retired test site>`, explicitly safe to write to. That makes the missing layer buildable: a seeded, known-shape tenant turns `pw-real.mjs`'s guesswork into deterministic assertions, and the same assertion suite can then be pointed at Firefox to prove build parity.
 
 **Note on Playwright MCP:** the request asked for Playwright MCP in headless mode. The MCP server disconnected during planning, and it would not have been the right tool anyway: an MCP-driven browser launches without `--load-extension`, so it can only see Jira's DOM, never the extension's toggles — the same limitation `CLAUDE.md` already records for `agent-browser`. This plan therefore drives headless browsers through local `playwright-core` / `puppeteer` scripts, which *can* load the extension. Everything except the one-time Jira login and the one-time cover-image upload stays headless.
 
@@ -22,7 +22,7 @@ The user has now provided a disposable tenant, `https://fieldninjaforjira.atlass
 
 Copied verbatim from `docs/SPEC.md` and `CLAUDE.md`; every task inherits these.
 
-- Test tenant: `fieldninjaforjira.atlassian.net`. Never point write-capable scripts at any other host.
+- Test tenant: `<retired test site>`. Never point write-capable scripts at any other host.
 - HR-18: no localhost/test bypass may be added to production code under `src/`. Test-only widening happens on a **copy** of the manifest (see `tests/integration/setup.ts:11-28`) — never in `manifest.json`.
 - Storage keys are fixed: `jiraFieldVisibility:v3`, `jiraFieldVisibility:settings:v1`, `jiraFieldVisibility:activations:v1` (`src/types/prefs.ts:40,53,41`).
 - Activation scope key format: `` `${host}:${projectKey}` `` where host has no port (`src/types/prefs.ts:16-18`).
@@ -66,7 +66,7 @@ git commit -m "docs: add cross-browser e2e test plan"
 - Produces: a tenant with the exact shape below, and a machine-readable summary written to `tests/tenant.json`:
   ```json
   {
-    "host": "fieldninjaforjira.atlassian.net",
+    "host": "<retired test site>",
     "projects": {
       "FNCM": { "style": "classic", "issueTypes": ["Task","Bug","Story","Epic"], "sampleIssues": {"Task":"FNCM-1","Bug":"FNCM-2","Story":"FNCM-3","Epic":"FNCM-4"} },
       "FNTM": { "style": "next-gen", "issueTypes": ["Task","Bug"], "sampleIssues": {"Task":"FNTM-1","Bug":"FNTM-2"} }
@@ -110,7 +110,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
-const HOST = process.env.JFV_JIRA_HOST || 'fieldninjaforjira.atlassian.net';
+const HOST = process.env.JFV_JIRA_HOST || '<retired test site>';
 const DRY = process.argv.includes('--dry-run');
 const { JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
 if (!JIRA_EMAIL || !JIRA_API_TOKEN) {
@@ -118,7 +118,7 @@ if (!JIRA_EMAIL || !JIRA_API_TOKEN) {
   process.exit(1);
 }
 // Guard: this script CREATES and MODIFIES. Never let it point at a real tenant.
-if (HOST !== 'fieldninjaforjira.atlassian.net' && !process.argv.includes('--i-know')) {
+if (HOST !== '<retired test site>' && !process.argv.includes('--i-know')) {
   console.error(`refusing to write to ${HOST} without --i-know`);
   process.exit(1);
 }
@@ -498,14 +498,14 @@ Note: the popup checks (2, 3, 4) need `readPopup(popup, popupUrl, issue)` semant
 
 ```bash
 npm run build
-node scripts/pw-real.mjs fieldninjaforjira.atlassian.net
+node scripts/pw-real.mjs <retired test site>
 ```
 Expected: first run may open one window for login (session then persists in `.playwright-jira-profile/`); afterwards fully headless. Expected output: `chrome: 20/20 passed`. Any FAIL must be triaged as a real bug or a real timing problem — never by loosening the assertion.
 
 - [x] **Step 5: Add the npm script**
 
 ```json
-"e2e:chrome": "node scripts/pw-real.mjs fieldninjaforjira.atlassian.net"
+"e2e:chrome": "node scripts/pw-real.mjs <retired test site>"
 ```
 
 - [x] **Step 6: Commit**
@@ -697,7 +697,7 @@ Contents, in this order:
 
 - [x] **Step 2: Update `docs/SPEC.md` §10**
 
-Add a bullet to the test contract: real-tenant e2e covers activation, per-issue-type isolation, scope isolation, settings, and Chrome/Firefox parity against `fieldninjaforjira.atlassian.net`; see `docs/TESTPLAN.md`.
+Add a bullet to the test contract: real-tenant e2e covers activation, per-issue-type isolation, scope isolation, settings, and Chrome/Firefox parity against `<retired test site>`; see `docs/TESTPLAN.md`.
 
 - [x] **Step 3: Update `CLAUDE.md` → Browser Testing**
 

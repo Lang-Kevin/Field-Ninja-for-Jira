@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "e2e:chrome": "node scripts/pw-real.mjs",
     "e2e:firefox": "node scripts/e2e-firefox.mjs",
-    "e2e:local": "npm run build && node scripts/pw-real.mjs --tenant=tests/tenant.local.json",
+    "e2e:local": "npm run build && node scripts/pw-real.mjs",
     "e2e": "npm run build && npm run build:firefox && npm run e2e:chrome && npm run e2e:firefox"
   },
   "devDependencies": {

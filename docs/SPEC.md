@@ -151,7 +151,7 @@ Anmerkung: `applyVisibility` existiert nicht mehr (entfernt in `09fe599`, s. `do
 - Unit/Integration `work-item-layout` (`tests/unit/work-item-layout.test.ts`, `tests/integration/work-item-layout.test.ts`): Zeilen-Scanner (eine Zeile pro Feld, keine Summary/Status/verlinkte Work Items), ID-Kompatibilität für Custom-Fields und App-Sektionen, Preview-Panel-Root, Dispatch Neu- vs. Legacy-Layout.
 - Integration (Puppeteer): laufen durch das **echte** Gate, Activations werden im Harness geseedet (`tests/integration/setup.ts:49-73`); frisches Profil pro Datei, `fileParallelism: false`.
 - Manuell nur über **Claude for Chrome** (echtes Profil + geladene `dist/`); `agent-browser` untauglich (`CLAUDE.md`).
-- Real-Tenant-E2E (Chrome + Firefox, gegen den geseedeten Tenant `fieldninjaforjira.atlassian.net` oder jede per `--tenant=<file>` angegebene Site): deckt Aktivierung, Per-Issue-Type-Isolation, Scope-Isolation, Settings und Chrome/Firefox-Build-Parität ab; siehe `docs/TESTPLAN.md`.
+- Real-Tenant-E2E (Chrome + Firefox, gegen die Site aus der lokalen Tenant-Datei `tests/tenant.local.json` oder einer per `--tenant=<file>` angegebenen): deckt Aktivierung, Per-Issue-Type-Isolation, Scope-Isolation, Settings und Chrome/Firefox-Build-Parität ab; siehe `docs/TESTPLAN.md`.
 
 ## 11. Änderungspolitik
 - Spec-Änderung = eigener Commit, Begründung in `docs/CHANGELOG.md`.

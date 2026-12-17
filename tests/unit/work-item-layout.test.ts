@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { isWorkItemLayout, listWorkItemFields } from '../../src/lib/work-item-layout';
+import { isWorkItemLayout, listWorkItemFields, listWorkItemPanels, listWorkItemControls, listWorkItemSections } from '../../src/lib/work-item-layout';
 import { JIRA_SELECTORS } from '../../src/lib/jira-selectors';
 import { validateExport, EXPORT_FORMAT } from '../../src/lib/export-schema';
 
@@ -49,5 +49,31 @@ describe('work-item-layout scanner', () => {
     });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.data.prefs['example.atlassian.net:PROJ']['10001']).toEqual(ids);
+  });
+  it('app sections keep the legacy id and skip untitled ones', () => {
+    const p = listWorkItemPanels(document);
+    expect(p.find((m) => m.id === 'app:app-1/mod-a')!.label).toBe('App A');
+    expect(p.some((m) => m.id.startsWith('app:app-2'))).toBe(false);
+  });
+  it('dev and automation sidebar sections are hideable, details and apps are not', () => {
+    const ids = listWorkItemPanels(document).map((m) => m.id);
+    expect(ids).toEqual(expect.arrayContaining(['sec:dev', 'sec:automation']));
+    expect(ids).not.toContain('sec:details');
+    expect(ids).not.toContain('sec:apps');
+  });
+  it('controls: agents and rovo, compact, legacy ids', () => {
+    const c = listWorkItemControls(document);
+    expect(c.map((m) => m.id).sort()).toEqual(['ctl:ai-agents', 'ctl:rovo']);
+    expect(c.every((m) => m.compact)).toBe(true);
+  });
+  it('sections = field groups and the apps section, never details', () => {
+    const s = listWorkItemSections(document).map((e) => e.getAttribute('data-testid'));
+    expect(s.filter((t) => t === 'work-item-dynamic-field-mapper.pinned-fields-section')).toHaveLength(2);
+    expect(s).toContain('work-item-layout.layout-sidebar.reorder-section.apps');
+    expect(s).not.toContain('work-item-layout.layout-sidebar.reorder-section.details');
+  });
+  it('field rows inside linked items are ignored', () => {
+    expect(document.querySelector('[data-testid="linked-work-items.linked-work-items"] [data-testid$="customfield_10009.label"]')).not.toBeNull();
+    expect(listWorkItemFields(document).some((m) => m.id === 'id_customfield_10009')).toBe(false);
   });
 });

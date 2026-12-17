@@ -12,6 +12,7 @@
 import type { FieldMeta, TabMeta } from '../types/field-meta';
 import { deriveFieldId, normalizeLabel, hashString } from './field-id';
 import { JIRA_SELECTORS } from './jira-selectors';
+import { appIdFromTestid, rovoControl } from './work-item-layout';
 
 /**
  * Provisional selector for a "field container" marker element — the
@@ -637,16 +638,14 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
         continue;
       }
       // Stable app id: drop envId (changes per environment), keep appId + moduleKey.
-      const app = el
-        .getAttribute('data-testid')
-        ?.match(/context-group-ari:cloud:ecosystem::extension\/([^/]+)\/[^/]+\/static\/([^/]+)$/);
+      const app = appIdFromTestid(el.getAttribute('data-testid') ?? '');
       const title = isApp ? el.querySelector(JIRA_SELECTORS.panelTitle)?.textContent?.trim() : '';
       // Forge app title not rendered yet: skip, observer re-scans once it loads.
       if (app && !title) {
         continue;
       }
       const label = title || deriveLabel(el);
-      const id = app ? `app:${app[1]}/${app[2]}` : deriveFieldId(el, label);
+      const id = app ?? deriveFieldId(el, label);
 
       // ponytail: climb to parent only when it wraps the panel title sibling
       const titleSibling = el.parentElement?.querySelector(JIRA_SELECTORS.panelTitle);
@@ -701,18 +700,8 @@ export function listControls(root?: ParentNode): FieldMeta[] {
         add(`ctl:icon:${hashString(d)}`, 'Open in coding tool', c, c);
       }
     }
-    const rovo = scope.querySelector(JIRA_SELECTORS.rovoButton);
-    if (rovo) {
-      let box: Element = rovo.parentElement ?? rovo;
-      let cur = rovo.parentElement;
-      for (let i = 0; i < 3 && cur; i++, cur = cur.parentElement) {
-        if (getComputedStyle(cur).position === 'fixed') {
-          box = cur;
-          break;
-        }
-      }
-      add('ctl:rovo', 'Rovo', box, box);
-    }
+    const rovo = rovoControl(scope);
+    if (rovo) out.push(rovo);
   } catch {
     // best-effort
   }

@@ -42,7 +42,7 @@ export interface DeriveFieldIdOptions {
 }
 
 /** Matches a `customfield_<digits>` token anywhere in a string. */
-const CUSTOM_FIELD_TOKEN_RE = /customfield_\d+/;
+export const CUSTOM_FIELD_TOKEN_RE = /customfield_\d+/;
 
 /**
  * Derive a stable field id for a given DOM element + label, using the

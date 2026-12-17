@@ -3,7 +3,10 @@
 <head><meta charset="utf-8" /><title>Legacy service-desk issue (synthetic)</title></head>
 <body>
 <!-- Synthetic model of an old-layout service-desk issue main column: TAB is the anonymous
-     content div inside role=tabpanel; its children are anonymous block wrappers. -->
+     content div inside role=tabpanel; its children are anonymous block wrappers.
+     The <label> inside the risk-insights block below is synthetic: it reproduces the
+     widening, where a stray label in the tab made one field's container climb to the
+     shared tab. It is not a real Jira element. -->
 <div data-testid="issue.views.issue-details.issue-layout.issue-layout">
   <div role="tabpanel">
     <div id="tab">
@@ -88,6 +91,8 @@
     </div>
   </div>
   <div><div data-testid="issue-view-base.context.side-panel.container"><div><div data-testid="issue.views.issue-base.context.context-panel.back"><div><div data-testid="context-panel.header-breadcrumb"></div></div></div></div></div></div>
+  <div><div data-testid="sample-named-panel" aria-label="Sample named panel">Named panel</div></div>
+  <div><div data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.ecosystem-context-group.container.context-group-ari:cloud:ecosystem::extension/app1/env-a/static/mod"><h2 data-testid="x.title">Sample app</h2></div></div>
   <div><div><div role="group"><button data-testid="smart-related-issues-panel.ui.header.expander.expand-button" aria-labelledby="smart-related-issues-panel.header.title"><svg></svg></button></div></div></div>
 </div>
 </body>

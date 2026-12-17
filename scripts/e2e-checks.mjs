@@ -4,7 +4,7 @@
 // and call runChecks() — so a Chrome/Firefox behaviour divergence shows up as a
 // differing pass list, not as two drifting scripts.
 //
-// The tenant renders in German. Every assertion here must be locale-independent:
+// The tenant may render in any language. Every assertion here must be locale-independent:
 // data-testid substrings, our own class names, computed style — never label text.
 const SETTLE = 6000; // issue view; the content script debounces 300ms + settle-polls
 const NAV_SETTLE = 8000; // issue navigator is slower still
@@ -25,8 +25,8 @@ export async function runChecks(d, tenant) {
   // Two projects: the first needs two sample issues of different types, the second one.
   const [PK, SK] = tenant.e2e?.projects ?? Object.keys(tenant.projects ?? {}).slice(0, 2);
   if (!PK || !SK) throw new Error('tenant file needs two projects (e2e.projects or projects)');
-  const CM = tenant.projects[PK]?.sampleIssues;
-  const TM = tenant.projects[SK]?.sampleIssues;
+  const CM = tenant.projects?.[PK]?.sampleIssues;
+  const TM = tenant.projects?.[SK]?.sampleIssues;
   if (!CM || !TM) throw new Error(`tenant file lacks projects.${PK}/${SK}.sampleIssues`);
   const taskKey = CM.Task ?? Object.values(CM)[0];
   const bugKey = CM.Bug ?? Object.values(CM).find((k) => k !== taskKey);

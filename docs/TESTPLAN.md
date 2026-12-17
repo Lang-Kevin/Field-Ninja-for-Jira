@@ -34,10 +34,10 @@ Reference doc for the real-tenant e2e layer added on `test/cross-browser-e2e`
 - One headed login per browser profile, once:
   - Chrome: `npm run e2e:chrome` — first run opens a window for login, session then persists in `.playwright-jira-profile/` (gitignored).
   - Firefox: `node scripts/e2e-firefox.mjs --headed` — session persists in `.firefox-jira-profile/` (gitignored).
-  - `scripts/e2e-login.mjs` fills e-mail + password from the gitignored
-    `auth.json` automatically. The account enforces **e-mail MFA**, so the
-    code itself must be typed by hand in that one headed window; the runner
-    waits up to 10 min for it. The `session.token` cookie only appears once
+  - Only if the tenant file sets `"autoLogin": true`, `scripts/e2e-login.mjs`
+    fills e-mail + password from the gitignored `auth.json`. If the account
+    enforces **e-mail MFA**, the code itself must be typed by hand in that one
+    headed window; the runner waits up to 10 min for it. The `session.token` cookie only appears once
     the tenant host itself has been visited — if the run ends on
     `home.atlassian.com`, just start it again.
 - After the one-time login, both runners are fully headless.
@@ -57,6 +57,7 @@ npm test            # 7 unit + 10 integration specs, offline
 npm run e2e:chrome   # Chrome, real tenant, headless after first login
 npm run e2e:firefox  # Firefox, real tenant, headless after first login
 npm run e2e          # build + build:firefox, then both runners
+npm run e2e:local    # run the suite against the site in tests/tenant.local.json
 ```
 
 ## 5. The 22 checks
@@ -68,7 +69,7 @@ implements the same driver interface and calls `runChecks`.
 | # | Check | Spec |
 |---|---|---|
 | 1 | `/browse/<PROJ-A>-1`, not activated → 0 `.jfv-field-toggle` | §2 opt-in |
-| 2 | popup `#scope-label` contains `<PROJ-A>` (company-managed project key detected) | §2, resolver |
+| 2 | popup `#scope-label` contains `<PROJ-A>` | §2, resolver |
 | 3 | popup `#activate-button` visible | §6 S-states |
 | 4 | after clicking Activate, toggles appear **without reload** | HR-16 |
 | 5 | Summary and Status containers have **no** toggle button | §1 protected |
@@ -79,10 +80,10 @@ implements the same driver interface and calls `runChecks`.
 | 10 | back to `/browse/<PROJ-A>-1` via SPA nav → hidden again, toggles re-render | HR-8 |
 | 11 | `/issues?selectedIssue=<PROJ-A>-1` → toggles > 0 | HR-12 |
 | 12 | bare `/issues` → no `[jfv]` console error | HR-9 |
-| 13 | `/browse/<PROJ-B>-1` (team-managed, different project) → 0 toggles, and popup `#scope-label` contains `<PROJ-B>` | §2 scope, resolver on next-gen |
+| 13 | `/browse/<PROJ-B>-1` (different project) → 0 toggles, and popup `#scope-label` contains `<PROJ-B>` | §2 scope, resolver |
 | 14 | activate `<PROJ-B>`, hide a field there → `jiraFieldVisibility:v4:` shards yield 2 distinct scope keys | §3 scope isolation |
 | 15 | options page lists both `<PROJ-A>` and `<PROJ-B>` group headings | §4 options |
-| 16 | options `.jfv-deactivate-btn` on `<PROJ-B>` → <PROJ-B> toggles gone, but the <PROJ-B> `jiraFieldVisibility:v4:` shard still exists | §2 disable preserves prefs |
+| 16 | options `.jfv-deactivate-btn` on `<PROJ-B>` → `<PROJ-B>` toggles gone, but the `<PROJ-B>` `jiraFieldVisibility:v4:` shard still exists | §2 disable preserves prefs |
 | 17 | settings: `showFieldButtons=false` → 0 toggle buttons but hidden fields stay hidden | §3 |
 | 18 | settings: `shrinkCover=true, coverHeightPx=40` → `#jfv-cover-style` exists and its text contains `40px` (skipped with a printed SKIP if the tenant has no cover image) | shrink-cover |
 | 19 | `chrome.storage.sync` holds no `jiraFieldVisibility:v1` / `:v2` / `:v3` key | HR-3 |
@@ -156,7 +157,7 @@ steps against the real tenant with `dist/` (Chrome) or `dist-firefox/`
 13. Open `/browse/<PROJ-B>-1` — confirm 0 toggles and popup scope label shows `<PROJ-B>`.
 14. Activate `<PROJ-B>` and hide a field there — confirm storage now has two distinct scope keys (one per project).
 15. Open the options page — confirm both `<PROJ-A>` and `<PROJ-B>` group headings are listed.
-16. Click deactivate on the `<PROJ-B>` group in options — confirm <PROJ-B> toggles disappear from the issue page, but the <PROJ-B> pref entry remains in storage.
+16. Click deactivate on the `<PROJ-B>` group in options — confirm `<PROJ-B>` toggles disappear from the issue page, but the `<PROJ-B>` pref entry remains in storage.
 17. In options/settings, turn off "show field buttons" — confirm 0 toggle icons but previously-hidden fields stay hidden.
 18. Turn on shrink-cover with a height of 40px (requires the cover image from §2) — confirm the cover area is styled to ~40px tall.
 19. Inspect storage — confirm no legacy `jiraFieldVisibility:v1`, `:v2` or `:v3` key exists.

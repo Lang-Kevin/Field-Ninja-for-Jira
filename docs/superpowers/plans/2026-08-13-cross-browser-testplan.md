@@ -68,22 +68,22 @@ git commit -m "docs: add cross-browser e2e test plan"
   {
     "host": "<retired test site>",
     "projects": {
-      "FNCM": { "style": "classic", "issueTypes": ["Task","Bug","Story","Epic"], "sampleIssues": {"Task":"FNCM-1","Bug":"FNCM-2","Story":"FNCM-3","Epic":"FNCM-4"} },
-      "FNTM": { "style": "next-gen", "issueTypes": ["Task","Bug"], "sampleIssues": {"Task":"FNTM-1","Bug":"FNTM-2"} }
+      "PROJA": { "style": "classic", "issueTypes": ["Task","Bug","Story","Epic"], "sampleIssues": {"Task":"PROJA-1","Bug":"PROJA-2","Story":"PROJA-3","Epic":"PROJA-4"} },
+      "PROJB": { "style": "next-gen", "issueTypes": ["Task","Bug"], "sampleIssues": {"Task":"PROJB-1","Bug":"PROJB-2"} }
     },
     "customFields": [{ "name": "FN Text", "id": "customfield_10050" }]
   }
   ```
   Task 2 and Task 3 both read `tests/tenant.json`; nothing else may hardcode project keys.
 
-**Target tenant shape** (why: `FNCM` is company-managed so custom fields can be attached to a screen over REST; `FNTM` is team-managed, which is the layout `jira-context-resolver.ts` historically struggled with, and it proves project-scoped activation is really per-project):
+**Target tenant shape** (why: `PROJA` is company-managed so custom fields can be attached to a screen over REST; `PROJB` is team-managed, which is the layout `jira-context-resolver.ts` historically struggled with, and it proves project-scoped activation is really per-project):
 
 | Project | Key | Style | Issue types | Extra fields |
 |---|---|---|---|---|
-| Field Ninja CM | `FNCM` | company-managed (`classic`) | Task, Bug, Story, Epic | 6 custom fields, all on the default screen |
-| Field Ninja TM | `FNTM` | team-managed (`next-gen`) | Task, Bug | defaults only |
+| Field Ninja CM | `PROJA` | company-managed (`classic`) | Task, Bug, Story, Epic | 6 custom fields, all on the default screen |
+| Field Ninja TM | `PROJB` | team-managed (`next-gen`) | Task, Bug | defaults only |
 
-Six custom fields on `FNCM`, chosen to cover every branch of `src/lib/field-id.ts:63-99` (customfield token, testid, aria-label slug, label hash) and every container shape in `field-registry.ts`:
+Six custom fields on `PROJA`, chosen to cover every branch of `src/lib/field-id.ts:63-99` (customfield token, testid, aria-label slug, label hash) and every container shape in `field-registry.ts`:
 
 | Name | Type schema |
 |---|---|
@@ -162,15 +162,15 @@ async function ensureProject(key, name, templateKey, style) {
 }
 
 await ensureProject(
-  'FNCM', 'Field Ninja CM',
+  'PROJA', 'Field Ninja CM',
   'com.pyxis.greenhopper.jira:gh-simplified-scrum-classic', 'classic'
 );
 await ensureProject(
-  'FNTM', 'Field Ninja TM',
+  'PROJB', 'Field Ninja TM',
   'com.pyxis.greenhopper.jira:gh-simplified-agility-kanban', 'next-gen'
 );
 
-// --- custom fields (FNCM only; team-managed fields are UI-only) --------------
+// --- custom fields (PROJA only; team-managed fields are UI-only) --------------
 const FIELD_DEFS = [
   ['FN Text', 'textfield', 'textfield'],
   ['FN Paragraph', 'textarea', 'textarea'],
@@ -213,7 +213,7 @@ if (!DRY) {
 }
 
 // --- issues ------------------------------------------------------------------
-const WANT = { FNCM: ['Task', 'Bug', 'Story', 'Epic'], FNTM: ['Task', 'Bug'] };
+const WANT = { PROJA: ['Task', 'Bug', 'Story', 'Epic'], PROJB: ['Task', 'Bug'] };
 const tenant = { host: HOST, projects: {}, customFields };
 
 for (const [key, types] of Object.entries(WANT)) {
@@ -249,12 +249,12 @@ for (const [key, types] of Object.entries(WANT)) {
     }
     sampleIssues[t] = issueKey;
   }
-  tenant.projects[key] = { style: key === 'FNCM' ? 'classic' : 'next-gen', issueTypes: types, sampleIssues };
+  tenant.projects[key] = { style: key === 'PROJA' ? 'classic' : 'next-gen', issueTypes: types, sampleIssues };
 }
 
-// Populate the FNCM Task's custom fields so they actually render (empty fields
+// Populate the PROJA Task's custom fields so they actually render (empty fields
 // on some layouts collapse and produce no container).
-const cmTask = tenant.projects.FNCM?.sampleIssues?.Task;
+const cmTask = tenant.projects.PROJA?.sampleIssues?.Task;
 if (cmTask && !DRY) {
   const byName = Object.fromEntries(customFields.map((f) => [f.name, f.id]));
   await api('PUT', `/rest/api/3/issue/${cmTask}`, {
@@ -318,7 +318,7 @@ git commit -m "test: seed the disposable Jira tenant over REST"
 
 - [ ] **Step 7: One manual step, recorded not automated**
 
-Setting an issue **cover image** has no public REST endpoint. Do it once by hand in the tenant (open `FNCM-1` → attach any PNG → "Add cover image") and note it in `docs/TESTPLAN.md` (Task 4) as a one-time tenant setup step. Without it the shrink-cover check in Task 2 is skipped, not failed.
+Setting an issue **cover image** has no public REST endpoint. Do it once by hand in the tenant (open `PROJA-1` → attach any PNG → "Add cover image") and note it in `docs/TESTPLAN.md` (Task 4) as a one-time tenant setup step. Without it the shrink-cover check in Task 2 is skipped, not failed.
 
 ---
 
@@ -353,22 +353,22 @@ Setting an issue **cover image** has no public REST endpoint. Do it once by hand
 
 | # | Check | Spec |
 |---|---|---|
-| 1 | `/browse/FNCM-1`, not activated → 0 `.jfv-field-toggle` | §2 opt-in |
-| 2 | popup `#scope-label` contains `FNCM` (company-managed project key detected) | §2, resolver |
+| 1 | `/browse/PROJA-1`, not activated → 0 `.jfv-field-toggle` | §2 opt-in |
+| 2 | popup `#scope-label` contains `PROJA` (company-managed project key detected) | §2, resolver |
 | 3 | popup `#activate-button` visible | §6 S-states |
 | 4 | after clicking Activate, toggles appear **without reload** | HR-16 |
 | 5 | Summary and Status containers have **no** toggle button | §1 protected |
 | 6 | clicking a toggle writes `jiraFieldVisibility:v3` with a key not containing `unknown` | §3, issue-type read |
 | 7 | after the click, that field's `getComputedStyle(el).display === 'none'` | §4 |
 | 8 | reload → field still hidden, count of `[data-jfv-hidden], #jfv-hidden-style` rules stable | persistence |
-| 9 | navigate to `/browse/FNCM-2` (Bug) → the Task's hidden field is **visible** | §1 per-issue-type |
-| 10 | back to `/browse/FNCM-1` via SPA nav → hidden again, toggles re-render | HR-8 |
-| 11 | `/issues?selectedIssue=FNCM-1` → toggles > 0 | HR-12 |
+| 9 | navigate to `/browse/PROJA-2` (Bug) → the Task's hidden field is **visible** | §1 per-issue-type |
+| 10 | back to `/browse/PROJA-1` via SPA nav → hidden again, toggles re-render | HR-8 |
+| 11 | `/issues?selectedIssue=PROJA-1` → toggles > 0 | HR-12 |
 | 12 | bare `/issues` → no `[jfv]` console error | HR-9 |
-| 13 | `/browse/FNTM-1` (team-managed, different project) → 0 toggles, and popup `#scope-label` contains `FNTM` | §2 scope, resolver on next-gen |
-| 14 | activate `FNTM`, hide a field there → `jiraFieldVisibility:v3` has 2 distinct scope keys | §3 scope isolation |
-| 15 | options page lists both `FNCM` and `FNTM` group headings | §4 options |
-| 16 | options `.jfv-deactivate-btn` on `FNTM` → FNTM toggles gone, but `jiraFieldVisibility:v3` still holds the FNTM entry | §2 disable preserves prefs |
+| 13 | `/browse/PROJB-1` (team-managed, different project) → 0 toggles, and popup `#scope-label` contains `PROJB` | §2 scope, resolver on next-gen |
+| 14 | activate `PROJB`, hide a field there → `jiraFieldVisibility:v3` has 2 distinct scope keys | §3 scope isolation |
+| 15 | options page lists both `PROJA` and `PROJB` group headings | §4 options |
+| 16 | options `.jfv-deactivate-btn` on `PROJB` → PROJB toggles gone, but `jiraFieldVisibility:v3` still holds the PROJB entry | §2 disable preserves prefs |
 | 17 | settings: `showFieldButtons=false` → 0 toggle buttons but hidden fields stay hidden | §3 |
 | 18 | settings: `shrinkCover=true, coverHeightPx=40` → `#jfv-cover-style` exists and its text contains `40px` (skipped with a printed SKIP if the tenant has no cover image) | shrink-cover |
 | 19 | `chrome.storage.sync` holds no `jiraFieldVisibility:v1` / `:v2` key | HR-3 |
@@ -398,7 +398,7 @@ export async function runChecks(d, tenant) {
   };
 
   const ORIGIN = `https://${tenant.host}`;
-  const CM = tenant.projects.FNCM, TM = tenant.projects.FNTM;
+  const CM = tenant.projects.PROJA, TM = tenant.projects.PROJB;
   const taskKey = CM.sampleIssues.Task, bugKey = CM.sampleIssues.Bug;
   const tmKey = TM.sampleIssues.Task;
 
@@ -414,7 +414,7 @@ export async function runChecks(d, tenant) {
   const popup = await d.newPage();
   await d.goto(popup, d.extUrl('popup.html'));
   await d.wait(popup, 800);
-  check('2 project key detected (FNCM)', (await d.text(popup, '#scope-label')).includes('FNCM'));
+  check('2 project key detected (PROJA)', (await d.text(popup, '#scope-label')).includes('PROJA'));
   check('3 popup offers activation', await d.visible(popup, '#activate-button'));
 
   await d.click(popup, '#activate-button');
@@ -434,7 +434,7 @@ Implementation notes the executor needs, so checks 5–20 are not guesswork:
 - **check 6/14 (storage):** `d.evalInExt(async () => Object.keys((await chrome.storage.sync.get('jiraFieldVisibility:v3'))['jiraFieldVisibility:v3'] ?? {}))`.
 - **check 7 (hidden):** assert on `getComputedStyle(el).display === 'none'` — hidden state is expressed *two* ways (a rule in `#jfv-hidden-style`, or `data-jfv-hidden="true"` + `styles.css:19-21`, see `visibility-engine.ts:128-164`), and computed style is the only assertion that covers both.
 - **check 10 (SPA):** navigate by clicking a link inside Jira if one exists, otherwise `history.pushState` + a real in-app link; a full `goto` is not an SPA transition and would not exercise HR-8.
-- **check 16 (deactivate):** click `.jfv-deactivate-btn` inside the `.jfv-project-group` whose `.jfv-project-heading` text contains `FNTM` — there are two groups, so an unscoped click hits the wrong one.
+- **check 16 (deactivate):** click `.jfv-deactivate-btn` inside the `.jfv-project-group` whose `.jfv-project-heading` text contains `PROJB` — there are two groups, so an unscoped click hits the wrong one.
 - **check 17/18 (settings):** write them directly, `d.evalInExt(() => chrome.storage.sync.set({'jiraFieldVisibility:settings:v1': {showFieldButtons:false, debugOutline:false, shrinkCover:true, coverHeightPx:40}}))`, then wait `SETTLE` — the content script reacts to `storage.onChanged`, no reload needed. Reset to defaults `{true,false,false,80}` afterwards.
 - **check 18 skip condition:** if `document.querySelector('div[role="img"][aria-label]:empty')` is null on the issue page, call `skip()` with "tenant has no cover image — see docs/TESTPLAN.md".
 - **check 20:** `/jira/settings/…` is eligible by path (`/jira/`) but has no issue; use `${ORIGIN}/wiki` or `${ORIGIN}/people`, which fail the path gate outright.
@@ -687,7 +687,7 @@ git commit -m "test: headless Firefox e2e via puppeteer BiDi"
 Contents, in this order:
 
 1. **Layers** — table: unit (vitest/happy-dom), integration (puppeteer + static fixtures, `dist/`), real-tenant e2e (Chrome + Firefox, this plan). What each layer can and cannot prove.
-2. **One-time setup** — Atlassian API token; `JIRA_EMAIL` / `JIRA_API_TOKEN`; `npm run seed:jira`; the manual cover-image step on `FNCM-1`; the one headed login per browser profile.
+2. **One-time setup** — Atlassian API token; `JIRA_EMAIL` / `JIRA_API_TOKEN`; `npm run seed:jira`; the manual cover-image step on `PROJA-1`; the one headed login per browser profile.
 3. **Tenant shape** — the two tables from Task 1, plus a pointer to `tests/tenant.json` as the source of truth.
 4. **Running it** — `npm test`, `npm run e2e:chrome`, `npm run e2e:firefox`, `npm run e2e`.
 5. **The 20 checks** — the table from Task 2 with its spec column.
@@ -733,14 +733,14 @@ npm run e2e                # builds both targets, then Chrome + Firefox real-ten
 
 Success = `npm test` green, `chrome: 20/20 passed`, `firefox: 20/20 passed`, and `git status` clean afterwards (a dirty `tests/tenant.json` means the seed is not idempotent).
 
-Manual, once per tenant lifetime: cover image on `FNCM-1`, and one headed login per browser profile.
+Manual, once per tenant lifetime: cover image on `PROJA-1`, and one headed login per browser profile.
 
 ## Risks
 
 | Risk | Handling |
 |---|---|
 | Account lacks Jira admin → cannot create fields/screens | Task 1 Step 2 detects this before any writes; stop and report |
-| Team-managed (`FNTM`) project template key rejected by the tenant | Fall back to `gh-simplified-agility-scrum`; if both fail, create `FNTM` by hand and re-run the seed (it will detect and reuse it) |
+| Team-managed (`PROJB`) project template key rejected by the tenant | Fall back to `gh-simplified-agility-scrum`; if both fail, create `PROJB` by hand and re-run the seed (it will detect and reuse it) |
 | `browser.installExtension` missing/broken in Puppeteer 24 | Task 3 Step 5 fails loudly; documented fallback is `web-ext run` + manual checklist, user decides |
 | Jira DOM shifts and breaks a selector | Checks assert on the extension's own markers (`.jfv-field-toggle`, `#jfv-hidden-style`, `data-jfv-hidden`), not on Jira's DOM — the only Jira-dependent parts are URLs and the popup's `#scope-label` text |
 | Flaky timing on a slow tenant | `SETTLE` is a single constant in `e2e-checks.mjs`; raise it there, never by weakening an assertion |

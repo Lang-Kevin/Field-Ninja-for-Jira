@@ -76,7 +76,7 @@ let ctx = await launch(!argv.includes('--headed'));
   await p.goto(`${ORIGIN}/jira/your-work`, { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(3000);
   if (!(await hasSession(ctx))) {
-    console.log(`\n>>> Kein Login im Profil. Öffne ein Fenster für ${host} — bitte im Fenster anmelden (max 10 min; Auto-Login via auth.json nur auf dem Test-Tenant).\n`);
+    console.log(`\n>>> Kein Login im Profil. Öffne ein Fenster für ${host} — bitte im Fenster anmelden (max 10 min; Auto-Login via auth.json nur, wenn die Tenant-Datei "autoLogin: true" setzt).\n`);
     await ctx.close();
     ctx = await launch(false);
     const lp = ctx.pages()[0] ?? (await ctx.newPage());
@@ -105,7 +105,9 @@ let ctx = await launch(!argv.includes('--headed'));
         if (Date.now() > deadline) {
           await ctx.close();
           throw new Error(
-            'login timeout — auto-login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?). Mit --headed laufen lassen und manuell anmelden.'
+            allowAutoLogin
+              ? 'login timeout — auto-login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?). Mit --headed laufen lassen und manuell anmelden.'
+              : 'login timeout — innerhalb von 10 min kein Login erfolgt. Mit --headed laufen lassen und manuell anmelden.'
           );
         }
         // Not lp.waitForTimeout: an SSO flow or the user may close/replace that tab.

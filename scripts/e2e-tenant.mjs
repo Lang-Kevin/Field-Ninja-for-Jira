@@ -14,7 +14,16 @@ if (!fs.existsSync(file)) {
   throw new Error(`tenant file ${file} not found: copy tests/tenant.example.json to tests/tenant.local.json and fill it in (or pass --tenant=<file>)`);
 }
 
-export const tenant = JSON.parse(fs.readFileSync(file, 'utf8'));
+let parsed;
+try {
+  parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+} catch (e) {
+  throw new Error(`tenant file ${file} is not valid JSON: ${e.message}`);
+}
+if (typeof parsed?.host !== 'string' || !parsed.host) {
+  throw new Error(`tenant file ${file} needs a non-empty string "host"`);
+}
+export const tenant = parsed;
 
 // auth.json holds login credentials. Fail closed: the tenant file must opt in
 // with a real `"autoLogin": true`, so a typo never types them elsewhere.

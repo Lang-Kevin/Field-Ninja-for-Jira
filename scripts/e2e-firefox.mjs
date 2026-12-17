@@ -245,7 +245,9 @@ const hasSession = async () =>
         (HEADED
           ? `\n>>> Kein Login im Profil für ${tenant.host} — bitte im Fenster anmelden und erneut starten.\n`
           : '\n>>> Kein Login im .firefox-jira-profile/. Einmalig `node scripts/e2e-firefox.mjs --headed` laufen lassen und dort anmelden.\n') +
-          '>>> Auto-Login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?).\n',
+          (autoLogin
+            ? '>>> Auto-Login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?).\n'
+            : '>>> Keine Session im Profil — im Fenster manuell anmelden (--headed).\n'),
       );
       process.exit(1);
     }

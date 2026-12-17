@@ -52,7 +52,7 @@
 |---|---|---|
 | `src/types/prefs.ts` | Key-Bau + Storage-Konstanten; einzige Stelle, die Key-Format kennt (`:16-44`) | Key-Format an anderer Stelle duplizieren |
 | `src/types/messages.ts` | `GET_FIELDS`-Message + `GetFieldsResponse {onIssuePage, issueTypeId, projectKey, host, fields}`; `PopupFieldInfo {id, label, hidden}` als DOM-freies Popup-Format; einziger Message-Typ des Projekts (`ExtensionMessage = GetFieldsMessage`) (`messages.ts:1-25`) | einen zweiten Message-Typ einführen |
-| `src/lib/jira-context-resolver.ts` | Kontext (`host/projectKey/issueKey/issueTypeId`), Scan-Root (`getIssueRoot`, Reihenfolge: altes Modal, altes `issue-layout`, Preview-Panel `preview-panels.preview-panel`), SPA-Watcher, `isEligibleUrl`; wirft nie (`:21-49,176-343`) | werfen; `document` statt Scan-Root lesen |
+| `src/lib/jira-context-resolver.ts` | Kontext (`host/projectKey/issueKey/issueTypeId`), Scan-Root (`getIssueRoot`, Reihenfolge: altes Modal, Work-Item-Modal `work-item-modal.modal-dialog` (schmales Fenster), altes `issue-layout`, Preview-Panel `preview-panels.preview-panel`), SPA-Watcher, `isEligibleUrl`; wirft nie (`:21-49,176-343`) | werfen; `document` statt Scan-Root lesen |
 | `src/lib/storage-service.ts` | **einziges** Gateway zu `chrome.storage`; Serialisierung + Write-Seq-Metadaten (`:14-31`) | von woanders direkt auf `chrome.storage.sync` zugreifen |
 | `src/lib/export-schema.ts` | reine Validierung der Exportdatei (`validateExport`, `ExportFileV1`, `EXPORT_FORMAT`) | `chrome.*` aufrufen |
 | `src/lib/field-registry.ts` | DOM→`FieldMeta[]` via `listFields`/`listPanels`/`listTabs`/`listSections`/`listUndetectedCandidates`, plus `findContainer` (Container-Auflösung); setzt den `protected`-Flag (`:177-597`) | Protected-Felder unmarkiert lassen |

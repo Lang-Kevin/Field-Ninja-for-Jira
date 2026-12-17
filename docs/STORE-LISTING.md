@@ -1,6 +1,6 @@
 # Chrome Web Store listing — Field Ninja for Jira
 
-Copy-paste source for the developer dashboard. Version `0.2.0`.
+Copy-paste source for the developer dashboard. Version `0.4.8`.
 
 Nothing here may contain real tenant, project, issue or person data — the
 listing is public. Screenshots come from `scripts/store-shots.mjs`, which drives
@@ -9,7 +9,7 @@ the built extension against the synthetic fixture `tests/fixtures/store-demo.htm
 
 ## Upload package
 
-`build/field-ninja-0.2.0.zip` — built from `dist/` after `npm run build`, minus
+`build/field-ninja-0.4.8.zip` — built from `dist/` after `npm run build`, minus
 `*.map` and `icons/icon_1024.png`. Rebuild it whenever `dist/` changes.
 
 ## Store listing tab
@@ -52,8 +52,10 @@ What it does not do
 • It never changes anything in Jira. Hiding a field is purely visual, in your browser.
   Your teammates see the unchanged issue, and nothing is written back to Atlassian.
 
-Your preferences are stored with Chrome's own storage.sync, so they follow your signed-in
-Chrome profile and nothing else.
+Your preferences, activated projects and settings are stored with the browser's own
+storage.sync, so they follow your signed-in browser profile (Chrome Sync or Firefox Sync)
+and nothing else. Field names read from the page are cached locally on your device, only
+to list fields in the popup and options page.
 
 Works with Jira Cloud (*.atlassian.net). Jira Server / Data Center is not supported.
 ```
@@ -99,20 +101,24 @@ and no data leaves the browser.
 
   ```
   Stores the user's own show/hide choices — one entry per site, project and issue type —
-  so the same fields stay hidden on the next page load. This is the extension's only
-  persisted state. Nothing else is written, and the data never leaves the user's Chrome
-  profile because the extension has no backend of any kind.
+  so the same fields stay hidden on the next page load. In storage.sync the extension
+  persists these choices, the list of activated site+project scopes and the extension
+  settings. A local cache (storage.local) of field, tab and section
+  names read from the page is used only to list fields in the popup and options page.
+  Nothing else is written, and the data never leaves the browser profile (apart from the
+  browser vendor's own sync, if the user has it on) because the extension has no backend
+  of any kind. Export files the user creates contain these preferences and settings,
+  including the site hostname and project keys.
   ```
 
 - `scripting`
 
   ```
-  Injects the extension's own bundled content script and stylesheet into a Jira Cloud tab
-  that the user has explicitly activated, in the case where Chrome has not already loaded
-  them — for example a tab that was open before the extension was installed, or before the
-  user pressed "Enable here". Without it those tabs would silently do nothing until a
-  manual reload. Only files shipped inside the extension package are injected; no remote
-  code is ever executed.
+  Loads the extension's own bundled content script into a matching Jira Cloud tab that
+  does not have it yet — when such a tab is opened or switched to, and after install,
+  update or browser start — for example a tab that was open before the extension was
+  installed. Without it those tabs would silently do nothing until a manual reload. Only
+  code shipped inside the extension package is injected; no remote code is ever executed.
   ```
 
 - Host permission `https://*.atlassian.net/*`
@@ -120,7 +126,10 @@ and no data leaves the browser.
   ```
   The extension only works on Jira Cloud, which is always served from *.atlassian.net, so
   https://*.atlassian.net/* is the narrowest pattern that covers every user's tenant —
-  tenant names are per-customer and cannot be known in advance. The content script needs
+  tenant names are per-customer and cannot be known in advance. The content script is
+  declared for these pages only: https://*.atlassian.net/browse/*, /jira/* and /issues*,
+  and makes no changes to the page until the user activates a site+project with
+  "Enable here". It needs
   access to that origin to locate the field labels and containers on an issue page and
   change their CSS visibility. It reads nothing beyond the label text needed to identify a
   field, never issue content, comments or attachments, and transmits nothing anywhere. The
@@ -151,7 +160,7 @@ Public, all regions. Not a paid item, no in-app purchases.
 
 - [ ] `npm run typecheck && npm run build && npm run test:unit && npm run test:integration` green.
 - [ ] `manifest.json` version bumped and matching `package.json`.
-- [ ] `build/field-ninja-0.2.0.zip` rebuilt from the current `dist/`.
+- [ ] `build/field-ninja-0.4.8.zip` rebuilt from the current `dist/`.
 - [ ] Screenshots regenerated if any UI string changed (`node scripts/store-shots.mjs`).
 - [ ] `PRIVACY.md` permission list matches `manifest.json`.
 - [ ] No real tenant, project key, issue key or person anywhere in the repo, the ZIP or

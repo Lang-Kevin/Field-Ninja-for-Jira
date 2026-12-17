@@ -1,6 +1,6 @@
 {
   "name": "jira-field-visibility",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "private": true,
   "type": "module",
   "engines": {
@@ -35,5 +35,5 @@
   "description": "A Chrome extension (Manifest V3) that lets you hide or show Jira Cloud issue fields, per issue type. Preferences are stored only in your browser via `chrome.storage.sync` — there is no backend, no account, and no data leaves your machine (`chrome.storage.sync` syncs across your own signed-in Chrome profiles only).",
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "MIT"
 }

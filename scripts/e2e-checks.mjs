@@ -177,11 +177,12 @@ export async function runChecks(d, tenant) {
     await d.wait(nav, SETTLE);
     const spa = await d.evalPage(nav, () => ({
       toggles: document.querySelectorAll('.jfv-field-toggle').length,
+      where: location.pathname.replace(/[A-Z][A-Z0-9]+-\d+/g, 'KEY') + (location.search ? '?' + [...new URLSearchParams(location.search).keys()].join('&') : '') + (document.querySelector('[data-testid="preview-panels.preview-panel"]') ? ' preview' : '') + (document.querySelector('[data-testid="work-item-layout.columns"]') ? ' work-item' : '') + (document.querySelector('[data-testid*="issue-details.issue-layout"]') ? ' legacy' : '') + (document.querySelector('[data-testid="work-item-modal.modal-dialog"]') ? ' modal' : '') + ' w=' + innerWidth,
       hidden: [...document.querySelectorAll('[data-jfv-hidden]')].filter(
         (e) => getComputedStyle(e).display === 'none'
       ).length,
     }));
-    check('10 SPA nav re-applies', spa.toggles > 0 && spa.hidden > 0, `${spa.toggles} toggles, ${spa.hidden} hidden`);
+    check('10 SPA nav re-applies', spa.toggles > 0 && spa.hidden > 0, `${spa.toggles} toggles, ${spa.hidden} hidden @ ${spa.where}`);
   } else {
     skip('10 SPA nav re-applies', 'no in-app link to the sample issue in the navigator');
   }

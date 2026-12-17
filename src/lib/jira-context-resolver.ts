@@ -76,7 +76,8 @@ const ISSUE_KEY_SHAPE_REGEX = /^[A-Z][A-Z0-9]*-\d+$/;
 // lives inside it), then the issue-layout container (old-layout navigator; an
 // old-layout issue inside a preview keeps this narrower root), then the new-layout
 // preview panel (`preview-panels.preview-panel`, used by board and search previews).
-// Order: modal, issue-layout, preview panel. Ordered fallback: a Jira markup change degrades to an empty
+// The new-layout modal (narrow window) is `section[data-testid="work-item-modal.modal-dialog"]`, tried right after the old modal.
+// Order: old modal, work-item modal, issue-layout, preview panel. Ordered fallback: a Jira markup change degrades to an empty
 // fragment (no fields found) rather than scanning `document` — confirmed live as
 // `issue.views.issue-details.issue-modal.modal-dialog` (board) and
 // `issue.views.issue-details.issue-layout.issue-layout` (issue navigator).

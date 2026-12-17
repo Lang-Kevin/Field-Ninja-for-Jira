@@ -304,6 +304,19 @@ describe('preview-panel root', () => {
     expect((getIssueRoot() as Element).getAttribute('data-testid')).toBe('issue.views.issue-details.issue-modal.modal-dialog');
   });
 
+  it('scopes the work-item modal (narrow window) to its section, not the blanket/positioner', () => {
+    loadFixtureIntoDom('jira-work-item-preview.html');
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    const previewCount = listFields(getIssueRoot() as Element).length;
+    loadFixtureIntoDom('jira-work-item-modal.html');
+    const root = getIssueRoot() as Element;
+    expect(root.tagName).toBe('SECTION');
+    expect(root.getAttribute('data-testid')).toBe('work-item-modal.modal-dialog');
+    const fields = listFields(root);
+    expect(fields).toHaveLength(previewCount);
+    expect(fields.every((f) => root.contains(f.containerNode))).toBe(true);
+  });
+
   it('keeps the narrower issue-layout root for an old-layout body inside the preview and still scans the legacy field', () => {
     loadFixtureIntoDom('jira-work-item-preview-legacy.html');
     setLocation('/issues', '?selectedIssue=ABC-1');

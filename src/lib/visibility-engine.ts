@@ -113,6 +113,11 @@ function cssEscape(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
+/** Attribute selector for a data-testid value; quote, backslash and newlines are hex-escaped (CSS string escapes) so it cannot break out of the string. */
+export function testIdSelector(id: string): string {
+  return `[data-testid="${id.replace(/[\\"\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}"]`;
+}
+
 /**
  * Builds a CSS attribute selector from a Jira-owned identifying attribute
  * (data-testid, falling back to id) — NOT from anything this extension
@@ -129,7 +134,7 @@ function cssEscape(value: string): string {
 function getStableSelector(node: HTMLElement): string | null {
   const testId = node.getAttribute('data-testid');
   if (testId) {
-    return `[data-testid="${cssEscape(testId)}"]`;
+    return testIdSelector(testId);
   }
   const id = node.getAttribute('id');
   if (id) {

@@ -59,6 +59,8 @@ const ffArgs = ['-marionette', '-remote-allow-system-access', '-no-remote', '-pr
 if (!HEADED) ffArgs.push('-headless');
 const ff = spawn(process.env.JFV_FIREFOX || 'C:/Program Files/Mozilla Firefox/firefox.exe', ffArgs, {
   stdio: 'ignore',
+  // Firefox 159+ ignores -remote-allow-system-access; the remote agent reads this instead.
+  env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' },
 });
 
 // Auf den Marionette-Port warten statt blind zu schlafen.

@@ -23,7 +23,7 @@ import {
 } from '../lib/storage-service';
 import { makeScopeKey, fieldLabelKey, tabCacheKey, sectionCacheKey } from '../types/prefs';
 import type { ActivationStore } from '../types/prefs';
-import { computeVisibilityDiff, computeHiddenSelectors, computeHiddenTabs, computeHiddenSections, syncHiddenStylesheet, syncCoverStyle, syncCollapsedWrappers, writeHiddenAttr } from '../lib/visibility-engine';
+import { computeVisibilityDiff, computeHiddenSelectors, computeHiddenTabs, computeHiddenSections, syncHiddenStylesheet, syncCoverStyle, syncCollapsedWrappers, writeHiddenAttr, testIdSelector } from '../lib/visibility-engine';
 import { mountFieldToggle } from '../lib/ui-overlay';
 import { observeRoot, markOwnMutation } from '../lib/dom-observer';
 import { isGetFieldsMessage } from '../types/messages';
@@ -370,10 +370,10 @@ async function render(fields: FieldMeta[], skipToggleRemount = false): Promise<v
     }
 
     const persistedTabSelectors = Array.from(knownHiddenTabTestIds).map(
-      id => `[data-testid="${id}"]`
+      testIdSelector
     );
     const persistedSectionSelectors = Array.from(knownHiddenSectionTestIds).map(
-      id => `[data-testid="${id}"]`
+      testIdSelector
     );
     syncHiddenStylesheet([
       ...computeHiddenSelectors(fields, hiddenSet),

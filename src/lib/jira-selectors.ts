@@ -57,6 +57,21 @@ export const JIRA_SELECTORS = {
   rovoButton: '[data-testid="platform-ai-button"]',
   // Issue cover image: structural match, unscoped, locale-independent.
   cover: 'div[role="img"][aria-label]:empty',
+  // New "work-item-layout" issue view (Jira, Dec 2026).
+  workItem: {
+    layout: '[data-testid="work-item-layout.columns"]',
+    previewPanel: 'section[data-testid="preview-panels.preview-panel"]',
+    fieldRowPrefix: '[data-testid^="work-item-field."]',
+    summary: '[data-testid="work-item-layout.layout-header.summary-field-wrapper"]',
+    statusLozenge: '[data-testid^="issue.fields.status.common.ui.status-lozenge."]',
+    linkedItems: '[data-testid="linked-work-items.linked-work-items"]',
+    fieldGroup: '[data-testid="work-item-dynamic-field-mapper.pinned-fields-section"]',
+    sidebarSection: '[data-testid^="work-item-layout.layout-sidebar.reorder-section."]',
+    appSection:
+      'section[data-testid^="issue-view-layout-group.common.ui.collapsible-group-factory.context-group-ari:cloud:ecosystem::extension/"]',
+    appTitle: '[data-testid="issue-view-layout-group.context-panel-app-title"]',
+    agentsButton: 'button[data-testid="work-item-agents-button.button"]',
+  },
   // JSM incident main-column panels: fixed English labels, testid anchors only.
   mainPanels: [
     { id: 'main:similar-incidents', label: 'Similar incidents', anchor: '[data-testid^="smart-related-issues-panel.ui.similar-incidents"]' },

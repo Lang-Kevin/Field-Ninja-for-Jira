@@ -65,20 +65,68 @@ export async function runChecks(d, tenant) {
   await d.click(popup, '#activate-button');
   await d.wait(issue, SETTLE);
   const nToggles = await d.count(issue, TOGGLE);
-  check('4 activation applies without reload', nToggles > 0, `${nToggles} toggles`);
+  // Work-item layout row rule: 4-segment work-item-field.* testid that contains its own
+  // `.label` descendant (same first three segments); outermost matches only.
+  // Inlined per evalPage call (page functions are serialised, no closures).
+  const rowStats = await d.evalPage(issue, () => {
+    if (!document.querySelector('[data-testid="work-item-layout.columns"]')) return null;
+    const rows = [...document.querySelectorAll('[data-testid^="work-item-field."]')].filter((el) => {
+      const p = el.getAttribute('data-testid').split('.');
+      return p.length === 4 && !!el.querySelector(`[data-testid="${p.slice(0, 3).join('.')}.label"]`);
+    });
+    const outer = rows.filter((r) => !rows.some((o) => o !== r && o.contains(r)));
+    return { rows: outer.length, withToggle: outer.filter((r) => r.querySelector('.jfv-field-toggle')).length };
+  });
+  check(
+    '4 activation applies without reload',
+    nToggles > 0 && (!rowStats || (rowStats.rows > 0 && rowStats.withToggle === rowStats.rows)),
+    rowStats ? `${nToggles} toggles, ${rowStats.withToggle}/${rowStats.rows} rows` : `${nToggles} toggles`
+  );
 
   // Protected fields are matched by testid substring in field-registry.ts, which
   // is the locale-independent path — never by the (German) heading text.
   const prot = await d.evalPage(issue, () => {
-    const sel = '[data-testid*="issue-field-summary"], [data-testid*="issue-field-status"]';
+    const sel =
+      '[data-testid*="issue-field-summary"], [data-testid*="issue-field-status"], ' +
+      '[data-testid="work-item-layout.layout-header.summary-field-wrapper"], ' +
+      '[data-testid^="issue.fields.status.common.ui.status-lozenge."]';
     const nodes = [...document.querySelectorAll(sel)];
-    return { found: nodes.length, withToggle: nodes.filter((n) => n.querySelector('.jfv-field-toggle')).length };
+    const hosted = (n) => !!(n.closest('[data-jfv-host]') || n.querySelector('[data-jfv-host], .jfv-field-toggle'));
+    return { found: nodes.length, withToggle: nodes.filter(hosted).length };
   });
   check(
     '5 Summary/Status have no toggle',
     prot.found > 0 && prot.withToggle === 0,
     `${prot.found} protected containers, ${prot.withToggle} with toggle`
   );
+
+  const linked = await d.evalPage(issue, () => {
+    const block = document.querySelector('[data-testid="linked-work-items.linked-work-items"]');
+    return block ? block.querySelectorAll('.jfv-field-toggle').length : null;
+  });
+  if (linked === null) skip('21 no toggle in linked items', 'issue has no linked-items block');
+  else check('21 no toggle in linked items', linked === 0, `${linked} toggles`);
+
+  const named = await d.evalPage(issue, () => {
+    if (!document.querySelector('[data-testid="work-item-layout.columns"]')) return null;
+    const rows = [...document.querySelectorAll('[data-testid^="work-item-field."]')].filter((el) => {
+      const p = el.getAttribute('data-testid').split('.');
+      return p.length === 4 && !!el.querySelector(`[data-testid="${p.slice(0, 3).join('.')}.label"]`);
+    });
+    const outer = rows.filter((r) => !rows.some((o) => o !== r && o.contains(r)));
+    const ok = outer.filter((r) => {
+      const t = r.querySelector('.jfv-field-toggle');
+      const lbl = r.querySelector('.label');
+      if (!t || !lbl) return false;
+      const c = lbl.cloneNode(true);
+      c.querySelectorAll('.jfv-field-toggle').forEach((x) => x.remove());
+      const text = (c.textContent ?? '').trim();
+      return text !== '' && (t.getAttribute('aria-label') ?? '').includes(text);
+    }).length;
+    return { rows: outer.length, ok };
+  });
+  if (named === null) skip('22 toggle names the field', 'old layout (no work-item-layout.columns)');
+  else check('22 toggle names the field', named.rows > 0 && named.ok === named.rows, `${named.ok}/${named.rows} rows`);
 
   await d.click(issue, TOGGLE);
   await d.wait(issue, 2500);

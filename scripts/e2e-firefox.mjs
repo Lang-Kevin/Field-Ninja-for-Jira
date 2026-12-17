@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runChecks } from './e2e-checks.mjs';
 import { loginIfNeeded } from './e2e-login.mjs';
+import { tenant, autoLogin } from './e2e-tenant.mjs';
 import { packXpi } from './firefox-xpi.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -27,7 +28,6 @@ const PROFILE = path.join(ROOT, '.firefox-jira-profile');
 const EXT_ID = 'field-ninja@fieldninja.app';
 const EXT_UUID = 'f1e1d1a1-1111-4111-8111-111111111111';
 const MARIONETTE_PORT = Number(process.env.JFV_MARIONETTE_PORT || 2828);
-const tenant = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/tenant.json'), 'utf8'));
 const HEADED = process.argv.includes('--headed');
 const ORIGIN = `https://${tenant.host}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,11 +97,11 @@ async function one(h, sel) {
   return (await driver.findElements(By.css(sel)))[0];
 }
 // executeScript awaitet keine Promises — deshalb generell der Async-Wrapper.
-async function run(h, fn) {
+async function run(h, fn, arg) {
   await use(h);
   const out = await driver.executeAsyncScript(
     `const cb=arguments[arguments.length-1];` +
-      `Promise.resolve((${fn.toString()})()).then((v)=>cb({v}),(e)=>cb({__e:String(e)}));`,
+      `Promise.resolve((${fn.toString()})(${JSON.stringify(arg ?? null)})).then((v)=>cb({v}),(e)=>cb({__e:String(e)}));`,
   );
   if (out && out.__e) throw new Error(out.__e);
   return out ? out.v : undefined;
@@ -178,7 +178,7 @@ const adapter = {
     const el = await one(h, sel);
     return el ? el.isDisplayed().catch(() => false) : false;
   },
-  evalPage: (h, fn) => run(h, fn),
+  evalPage: (h, fn, arg) => run(h, fn, arg),
   consoleErrors,
   close: async (h) => {
     await pullErrors(h);
@@ -207,7 +207,7 @@ const hasSession = async () =>
   await driver.get(`${ORIGIN}/jira/your-work`);
   await sleep(3000);
   if (!(await hasSession())) {
-    const ok = await loginIfNeeded({
+    const ok = autoLogin && await loginIfNeeded({
       page: h,
       hasSession,
       sleep,
@@ -231,7 +231,7 @@ const hasSession = async () =>
     // Der Account erzwingt E-Mail-MFA: E-Mail + Passwort laufen automatisch,
     // der Code muss einmal pro Profil von Hand ins Fenster.
     if (!ok && HEADED) {
-      console.log('\n>>> Auto-Login hat E-Mail + Passwort gesetzt. Bitte MFA-Code im Fenster eingeben (max 10 min).\n');
+      console.log(autoLogin ? '\n>>> Auto-Login hat E-Mail + Passwort gesetzt. Bitte MFA-Code im Fenster eingeben (max 10 min).\n' : '\n>>> Bitte im Fenster anmelden (max 10 min).\n');
       const deadline = Date.now() + 600000;
       while (Date.now() < deadline && !(await hasSession())) await sleep(3000);
     }
@@ -245,7 +245,9 @@ const hasSession = async () =>
         (HEADED
           ? `\n>>> Kein Login im Profil für ${tenant.host} — bitte im Fenster anmelden und erneut starten.\n`
           : '\n>>> Kein Login im .firefox-jira-profile/. Einmalig `node scripts/e2e-firefox.mjs --headed` laufen lassen und dort anmelden.\n') +
-          '>>> Auto-Login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?).\n',
+          (autoLogin
+            ? '>>> Auto-Login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?).\n'
+            : '>>> Keine Session im Profil — im Fenster manuell anmelden (--headed).\n'),
       );
       process.exit(1);
     }

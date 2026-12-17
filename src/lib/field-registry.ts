@@ -12,6 +12,15 @@
 import type { FieldMeta, TabMeta } from '../types/field-meta';
 import { deriveFieldId, normalizeLabel, hashString } from './field-id';
 import { JIRA_SELECTORS } from './jira-selectors';
+import {
+  appIdFromTestid,
+  rovoControl,
+  isWorkItemLayout,
+  listWorkItemFields,
+  listWorkItemPanels,
+  listWorkItemControls,
+  listWorkItemSections,
+} from './work-item-layout';
 
 /**
  * Provisional selector for a "field container" marker element — the
@@ -404,6 +413,7 @@ function findHeadingOnlyCandidates(scope: ParentNode): Element[] {
  */
 export function listFields(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemFields(scope);
   const byId = new Map<string, FieldMeta>();
 
   let candidates: Element[] = [];
@@ -586,6 +596,7 @@ export function listTabs(root?: ParentNode): TabMeta[] {
  */
 export function listSections(root?: ParentNode): HTMLElement[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemSections(scope);
   try {
     return Array.from(scope.querySelectorAll(SECTION_SELECTOR)).filter(
       (el): el is HTMLElement =>
@@ -606,6 +617,7 @@ export function listSections(root?: ParentNode): HTMLElement[] {
  */
 export function listPanels(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemPanels(scope);
   const byId = new Map<string, FieldMeta>();
 
   let candidates: Element[] = [];
@@ -637,16 +649,14 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
         continue;
       }
       // Stable app id: drop envId (changes per environment), keep appId + moduleKey.
-      const app = el
-        .getAttribute('data-testid')
-        ?.match(/context-group-ari:cloud:ecosystem::extension\/([^/]+)\/[^/]+\/static\/([^/]+)$/);
+      const app = appIdFromTestid(el.getAttribute('data-testid') ?? '');
       const title = isApp ? el.querySelector(JIRA_SELECTORS.panelTitle)?.textContent?.trim() : '';
       // Forge app title not rendered yet: skip, observer re-scans once it loads.
       if (app && !title) {
         continue;
       }
       const label = title || deriveLabel(el);
-      const id = app ? `app:${app[1]}/${app[2]}` : deriveFieldId(el, label);
+      const id = app ?? deriveFieldId(el, label);
 
       // ponytail: climb to parent only when it wraps the panel title sibling
       const titleSibling = el.parentElement?.querySelector(JIRA_SELECTORS.panelTitle);
@@ -673,14 +683,13 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
 /**
  * Status-row buttons (Agents, coding tool, Improve) and the floating Rovo
  * button. Labels are fixed English — Jira's own text/aria-labels are localized.
- * Rovo: nearest fixed-position ancestor within 3 levels (the 48x48 wrapper
- * chain), else the button's parent. ponytail: jsdom/real CSS only; inline or
- * stylesheet position both work via getComputedStyle.
+ * Rovo: see `rovoControl` in work-item-layout.ts (shared by both layouts).
  * Coding tool has no testid/id: matched structurally (status-row child with a
  * button svg path and no testid anywhere), id = hash of the path's `d`.
  */
 export function listControls(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemControls(scope);
   const out: FieldMeta[] = [];
   const add = (id: string, label: string, node: Element | null, container: Element | null | undefined) => {
     if (node instanceof HTMLElement && container instanceof HTMLElement) {
@@ -701,18 +710,8 @@ export function listControls(root?: ParentNode): FieldMeta[] {
         add(`ctl:icon:${hashString(d)}`, 'Open in coding tool', c, c);
       }
     }
-    const rovo = scope.querySelector(JIRA_SELECTORS.rovoButton);
-    if (rovo) {
-      let box: Element = rovo.parentElement ?? rovo;
-      let cur = rovo.parentElement;
-      for (let i = 0; i < 3 && cur; i++, cur = cur.parentElement) {
-        if (getComputedStyle(cur).position === 'fixed') {
-          box = cur;
-          break;
-        }
-      }
-      add('ctl:rovo', 'Rovo', box, box);
-    }
+    const rovo = rovoControl(scope);
+    if (rovo) out.push(rovo);
   } catch {
     // best-effort
   }

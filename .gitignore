@@ -35,3 +35,4 @@ field-ninja.xpi
 .ff-spike-profile/
 .superpowers/
 .vitest/
+tests/tenant.local.json

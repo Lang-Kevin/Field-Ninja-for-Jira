@@ -1,6 +1,6 @@
 {
   "name": "jira-field-visibility",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,9 +16,9 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
-    "seed:jira": "node scripts/jira-seed.mjs",
-    "e2e:chrome": "node scripts/pw-real.mjs fieldninjaforjira.atlassian.net",
+    "e2e:chrome": "node scripts/pw-real.mjs",
     "e2e:firefox": "node scripts/e2e-firefox.mjs",
+    "e2e:local": "npm run build && node scripts/pw-real.mjs",
     "e2e": "npm run build && npm run build:firefox && npm run e2e:chrome && npm run e2e:firefox"
   },
   "devDependencies": {

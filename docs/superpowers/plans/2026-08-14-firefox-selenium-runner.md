@@ -28,7 +28,7 @@ Klassisches WebDriver (geckodriver/Marionette) kennt diese Einschränkung nicht 
 
 ## Global Constraints
 
-- **Test-Tenant:** ausschließlich `fieldninjaforjira.atlassian.net`. Kein schreibender Script-Lauf gegen einen anderen Host.
+- **Test-Tenant:** ausschließlich `<retired test site>`. Kein schreibender Script-Lauf gegen einen anderen Host.
 - **Kein `src/`-Change.** Dieser Umbau berührt nur `scripts/`, `package.json`, `docs/`. HR-18 bleibt gültig: kein Test-Bypass in Produktivcode.
 - **Keine neue Runtime-Dependency.** Dieser Plan hebt die „keine neuen Dependencies"-Regel des Vorgängerplans **ausschließlich für `devDependencies`** auf: erlaubt ist `selenium-webdriver` (^4.27). Ein separates `geckodriver`-Paket wird **nicht** installiert — Selenium Manager (in `selenium-webdriver` ≥ 4.6 enthalten) lädt den Treiber selbst.
 - **Secrets:** `auth.json` (echter API-Token + Passwort) ist gitignored und darf nie committet, kopiert, geloggt oder in ein Artefakt geschrieben werden. `JIRA_EMAIL`/`JIRA_API_TOKEN` kommen aus der Umgebung.
@@ -524,7 +524,7 @@ MFA-Code im Fenster eintippen. Gotcha aus dem Chrome-Lauf: Das `session.token`-C
 npm run e2e:firefox
 ```
 
-Erwartung: `firefox: 20/20 passed` (Check 18 SKIPt, solange `FNCM-1` kein Cover-Bild hat — bekannt, kein Fehlschlag).
+Erwartung: `firefox: 20/20 passed` (Check 18 SKIPt, solange `PROJA-1` kein Cover-Bild hat — bekannt, kein Fehlschlag).
 
 Wenn einzelne Checks kippen, in dieser Reihenfolge prüfen:
 - **2/13 (`#scope-label`)** → Fokus-Trick aus Task 2 Step 6; `sleep`-Werte dort erhöhen.
@@ -622,5 +622,5 @@ git commit -m "docs(testplan): firefox e2e runs headless via geckodriver"
 
 ## Bekannte offene Punkte (nicht Teil dieses Plans)
 
-- `FNCM-1` braucht ein manuell angehängtes Cover-Bild, sonst SKIPt Check 18 dauerhaft (kein REST-Endpunkt dafür).
+- `PROJA-1` braucht ein manuell angehängtes Cover-Bild, sonst SKIPt Check 18 dauerhaft (kein REST-Endpunkt dafür).
 - Der Spike ist **nicht** vorab verifiziert: `installAddon` mit Verzeichnis vs. XPI und das UUID-Pinning unter geckodriver sind begründete Annahmen, keine Messungen. Task 1 existiert genau deshalb — kippt sie an Punkt (b), ist der Umbau nicht machbar und der Rest des Plans entfällt.

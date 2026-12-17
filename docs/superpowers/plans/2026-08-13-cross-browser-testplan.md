@@ -1,8 +1,10 @@
 # Cross-Browser Test Plan (Chrome + Firefox) Implementation Plan
 
+> **Historical (2026-12-17):** the seeded test site, its seed script (`scripts/jira-seed.mjs`, `npm run seed:jira`) and the committed tenant file described below were retired and removed. Current setup: `docs/TESTPLAN.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a repeatable, mostly-headless end-to-end test suite for Field Ninja for Jira that runs the real built extension against a real Jira tenant (`fieldninjaforjira.atlassian.net`) in both Chrome and Firefox, with the tenant itself provisioned by script.
+**Goal:** Build a repeatable, mostly-headless end-to-end test suite for Field Ninja for Jira that runs the real built extension against a real Jira tenant (`<retired test site>`) in both Chrome and Firefox, with the tenant itself provisioned by script.
 
 **Architecture:** Three layers, each in its own file. (1) `scripts/jira-seed.mjs` provisions the test tenant idempotently over the Jira REST API. (2) `scripts/e2e-checks.mjs` holds the browser-agnostic assertion suite behind a tiny page-driver adapter. (3) Two thin launchers — `scripts/pw-real.mjs` (existing, Chrome, playwright-core, refactored to consume the shared suite) and `scripts/e2e-firefox.mjs` (new, Puppeteer WebDriver-BiDi, headless Firefox, temp-addon install with a pinned `moz-extension://` UUID).
 
@@ -14,7 +16,7 @@
 
 The repo already has strong offline coverage: 7 vitest unit specs and 10 Puppeteer integration specs driving static Jira fixtures (`tests/fixtures/*.html`) with the unpacked `dist/` loaded. What it has never had is a stable **real-tenant** target. `scripts/pw-real.mjs` exists and does the right thing (headless Chrome, real login, real DOM), but it points at an arbitrary tenant, discovers projects by scraping markup, and has zero Firefox counterpart — so `dist-firefox/` (shipped since 0.4.0) has never been verified end-to-end at all.
 
-The user has now provided a disposable tenant, `https://fieldninjaforjira.atlassian.net`, explicitly safe to write to. That makes the missing layer buildable: a seeded, known-shape tenant turns `pw-real.mjs`'s guesswork into deterministic assertions, and the same assertion suite can then be pointed at Firefox to prove build parity.
+The user has now provided a disposable tenant, `https://<retired test site>`, explicitly safe to write to. That makes the missing layer buildable: a seeded, known-shape tenant turns `pw-real.mjs`'s guesswork into deterministic assertions, and the same assertion suite can then be pointed at Firefox to prove build parity.
 
 **Note on Playwright MCP:** the request asked for Playwright MCP in headless mode. The MCP server disconnected during planning, and it would not have been the right tool anyway: an MCP-driven browser launches without `--load-extension`, so it can only see Jira's DOM, never the extension's toggles — the same limitation `CLAUDE.md` already records for `agent-browser`. This plan therefore drives headless browsers through local `playwright-core` / `puppeteer` scripts, which *can* load the extension. Everything except the one-time Jira login and the one-time cover-image upload stays headless.
 
@@ -22,7 +24,7 @@ The user has now provided a disposable tenant, `https://fieldninjaforjira.atlass
 
 Copied verbatim from `docs/SPEC.md` and `CLAUDE.md`; every task inherits these.
 
-- Test tenant: `fieldninjaforjira.atlassian.net`. Never point write-capable scripts at any other host.
+- Test tenant: `<retired test site>`. Never point write-capable scripts at any other host.
 - HR-18: no localhost/test bypass may be added to production code under `src/`. Test-only widening happens on a **copy** of the manifest (see `tests/integration/setup.ts:11-28`) — never in `manifest.json`.
 - Storage keys are fixed: `jiraFieldVisibility:v3`, `jiraFieldVisibility:settings:v1`, `jiraFieldVisibility:activations:v1` (`src/types/prefs.ts:40,53,41`).
 - Activation scope key format: `` `${host}:${projectKey}` `` where host has no port (`src/types/prefs.ts:16-18`).
@@ -66,24 +68,24 @@ git commit -m "docs: add cross-browser e2e test plan"
 - Produces: a tenant with the exact shape below, and a machine-readable summary written to `tests/tenant.json`:
   ```json
   {
-    "host": "fieldninjaforjira.atlassian.net",
+    "host": "<retired test site>",
     "projects": {
-      "FNCM": { "style": "classic", "issueTypes": ["Task","Bug","Story","Epic"], "sampleIssues": {"Task":"FNCM-1","Bug":"FNCM-2","Story":"FNCM-3","Epic":"FNCM-4"} },
-      "FNTM": { "style": "next-gen", "issueTypes": ["Task","Bug"], "sampleIssues": {"Task":"FNTM-1","Bug":"FNTM-2"} }
+      "PROJA": { "style": "classic", "issueTypes": ["Task","Bug","Story","Epic"], "sampleIssues": {"Task":"PROJA-1","Bug":"PROJA-2","Story":"PROJA-3","Epic":"PROJA-4"} },
+      "PROJB": { "style": "next-gen", "issueTypes": ["Task","Bug"], "sampleIssues": {"Task":"PROJB-1","Bug":"PROJB-2"} }
     },
     "customFields": [{ "name": "FN Text", "id": "customfield_10050" }]
   }
   ```
   Task 2 and Task 3 both read `tests/tenant.json`; nothing else may hardcode project keys.
 
-**Target tenant shape** (why: `FNCM` is company-managed so custom fields can be attached to a screen over REST; `FNTM` is team-managed, which is the layout `jira-context-resolver.ts` historically struggled with, and it proves project-scoped activation is really per-project):
+**Target tenant shape** (why: `PROJA` is company-managed so custom fields can be attached to a screen over REST; `PROJB` is team-managed, which is the layout `jira-context-resolver.ts` historically struggled with, and it proves project-scoped activation is really per-project):
 
 | Project | Key | Style | Issue types | Extra fields |
 |---|---|---|---|---|
-| Field Ninja CM | `FNCM` | company-managed (`classic`) | Task, Bug, Story, Epic | 6 custom fields, all on the default screen |
-| Field Ninja TM | `FNTM` | team-managed (`next-gen`) | Task, Bug | defaults only |
+| Field Ninja CM | `PROJA` | company-managed (`classic`) | Task, Bug, Story, Epic | 6 custom fields, all on the default screen |
+| Field Ninja TM | `PROJB` | team-managed (`next-gen`) | Task, Bug | defaults only |
 
-Six custom fields on `FNCM`, chosen to cover every branch of `src/lib/field-id.ts:63-99` (customfield token, testid, aria-label slug, label hash) and every container shape in `field-registry.ts`:
+Six custom fields on `PROJA`, chosen to cover every branch of `src/lib/field-id.ts:63-99` (customfield token, testid, aria-label slug, label hash) and every container shape in `field-registry.ts`:
 
 | Name | Type schema |
 |---|---|
@@ -110,7 +112,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
-const HOST = process.env.JFV_JIRA_HOST || 'fieldninjaforjira.atlassian.net';
+const HOST = process.env.JFV_JIRA_HOST || '<retired test site>';
 const DRY = process.argv.includes('--dry-run');
 const { JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
 if (!JIRA_EMAIL || !JIRA_API_TOKEN) {
@@ -118,7 +120,7 @@ if (!JIRA_EMAIL || !JIRA_API_TOKEN) {
   process.exit(1);
 }
 // Guard: this script CREATES and MODIFIES. Never let it point at a real tenant.
-if (HOST !== 'fieldninjaforjira.atlassian.net' && !process.argv.includes('--i-know')) {
+if (HOST !== '<retired test site>' && !process.argv.includes('--i-know')) {
   console.error(`refusing to write to ${HOST} without --i-know`);
   process.exit(1);
 }
@@ -162,15 +164,15 @@ async function ensureProject(key, name, templateKey, style) {
 }
 
 await ensureProject(
-  'FNCM', 'Field Ninja CM',
+  'PROJA', 'Field Ninja CM',
   'com.pyxis.greenhopper.jira:gh-simplified-scrum-classic', 'classic'
 );
 await ensureProject(
-  'FNTM', 'Field Ninja TM',
+  'PROJB', 'Field Ninja TM',
   'com.pyxis.greenhopper.jira:gh-simplified-agility-kanban', 'next-gen'
 );
 
-// --- custom fields (FNCM only; team-managed fields are UI-only) --------------
+// --- custom fields (PROJA only; team-managed fields are UI-only) --------------
 const FIELD_DEFS = [
   ['FN Text', 'textfield', 'textfield'],
   ['FN Paragraph', 'textarea', 'textarea'],
@@ -213,7 +215,7 @@ if (!DRY) {
 }
 
 // --- issues ------------------------------------------------------------------
-const WANT = { FNCM: ['Task', 'Bug', 'Story', 'Epic'], FNTM: ['Task', 'Bug'] };
+const WANT = { PROJA: ['Task', 'Bug', 'Story', 'Epic'], PROJB: ['Task', 'Bug'] };
 const tenant = { host: HOST, projects: {}, customFields };
 
 for (const [key, types] of Object.entries(WANT)) {
@@ -249,12 +251,12 @@ for (const [key, types] of Object.entries(WANT)) {
     }
     sampleIssues[t] = issueKey;
   }
-  tenant.projects[key] = { style: key === 'FNCM' ? 'classic' : 'next-gen', issueTypes: types, sampleIssues };
+  tenant.projects[key] = { style: key === 'PROJA' ? 'classic' : 'next-gen', issueTypes: types, sampleIssues };
 }
 
-// Populate the FNCM Task's custom fields so they actually render (empty fields
+// Populate the PROJA Task's custom fields so they actually render (empty fields
 // on some layouts collapse and produce no container).
-const cmTask = tenant.projects.FNCM?.sampleIssues?.Task;
+const cmTask = tenant.projects.PROJA?.sampleIssues?.Task;
 if (cmTask && !DRY) {
   const byName = Object.fromEntries(customFields.map((f) => [f.name, f.id]));
   await api('PUT', `/rest/api/3/issue/${cmTask}`, {
@@ -318,7 +320,7 @@ git commit -m "test: seed the disposable Jira tenant over REST"
 
 - [ ] **Step 7: One manual step, recorded not automated**
 
-Setting an issue **cover image** has no public REST endpoint. Do it once by hand in the tenant (open `FNCM-1` → attach any PNG → "Add cover image") and note it in `docs/TESTPLAN.md` (Task 4) as a one-time tenant setup step. Without it the shrink-cover check in Task 2 is skipped, not failed.
+Setting an issue **cover image** has no public REST endpoint. Do it once by hand in the tenant (open `PROJA-1` → attach any PNG → "Add cover image") and note it in `docs/TESTPLAN.md` (Task 4) as a one-time tenant setup step. Without it the shrink-cover check in Task 2 is skipped, not failed.
 
 ---
 
@@ -353,22 +355,22 @@ Setting an issue **cover image** has no public REST endpoint. Do it once by hand
 
 | # | Check | Spec |
 |---|---|---|
-| 1 | `/browse/FNCM-1`, not activated → 0 `.jfv-field-toggle` | §2 opt-in |
-| 2 | popup `#scope-label` contains `FNCM` (company-managed project key detected) | §2, resolver |
+| 1 | `/browse/PROJA-1`, not activated → 0 `.jfv-field-toggle` | §2 opt-in |
+| 2 | popup `#scope-label` contains `PROJA` (company-managed project key detected) | §2, resolver |
 | 3 | popup `#activate-button` visible | §6 S-states |
 | 4 | after clicking Activate, toggles appear **without reload** | HR-16 |
 | 5 | Summary and Status containers have **no** toggle button | §1 protected |
 | 6 | clicking a toggle writes `jiraFieldVisibility:v3` with a key not containing `unknown` | §3, issue-type read |
 | 7 | after the click, that field's `getComputedStyle(el).display === 'none'` | §4 |
 | 8 | reload → field still hidden, count of `[data-jfv-hidden], #jfv-hidden-style` rules stable | persistence |
-| 9 | navigate to `/browse/FNCM-2` (Bug) → the Task's hidden field is **visible** | §1 per-issue-type |
-| 10 | back to `/browse/FNCM-1` via SPA nav → hidden again, toggles re-render | HR-8 |
-| 11 | `/issues?selectedIssue=FNCM-1` → toggles > 0 | HR-12 |
+| 9 | navigate to `/browse/PROJA-2` (Bug) → the Task's hidden field is **visible** | §1 per-issue-type |
+| 10 | back to `/browse/PROJA-1` via SPA nav → hidden again, toggles re-render | HR-8 |
+| 11 | `/issues?selectedIssue=PROJA-1` → toggles > 0 | HR-12 |
 | 12 | bare `/issues` → no `[jfv]` console error | HR-9 |
-| 13 | `/browse/FNTM-1` (team-managed, different project) → 0 toggles, and popup `#scope-label` contains `FNTM` | §2 scope, resolver on next-gen |
-| 14 | activate `FNTM`, hide a field there → `jiraFieldVisibility:v3` has 2 distinct scope keys | §3 scope isolation |
-| 15 | options page lists both `FNCM` and `FNTM` group headings | §4 options |
-| 16 | options `.jfv-deactivate-btn` on `FNTM` → FNTM toggles gone, but `jiraFieldVisibility:v3` still holds the FNTM entry | §2 disable preserves prefs |
+| 13 | `/browse/PROJB-1` (team-managed, different project) → 0 toggles, and popup `#scope-label` contains `PROJB` | §2 scope, resolver on next-gen |
+| 14 | activate `PROJB`, hide a field there → `jiraFieldVisibility:v3` has 2 distinct scope keys | §3 scope isolation |
+| 15 | options page lists both `PROJA` and `PROJB` group headings | §4 options |
+| 16 | options `.jfv-deactivate-btn` on `PROJB` → PROJB toggles gone, but `jiraFieldVisibility:v3` still holds the PROJB entry | §2 disable preserves prefs |
 | 17 | settings: `showFieldButtons=false` → 0 toggle buttons but hidden fields stay hidden | §3 |
 | 18 | settings: `shrinkCover=true, coverHeightPx=40` → `#jfv-cover-style` exists and its text contains `40px` (skipped with a printed SKIP if the tenant has no cover image) | shrink-cover |
 | 19 | `chrome.storage.sync` holds no `jiraFieldVisibility:v1` / `:v2` key | HR-3 |
@@ -398,7 +400,7 @@ export async function runChecks(d, tenant) {
   };
 
   const ORIGIN = `https://${tenant.host}`;
-  const CM = tenant.projects.FNCM, TM = tenant.projects.FNTM;
+  const CM = tenant.projects.PROJA, TM = tenant.projects.PROJB;
   const taskKey = CM.sampleIssues.Task, bugKey = CM.sampleIssues.Bug;
   const tmKey = TM.sampleIssues.Task;
 
@@ -414,7 +416,7 @@ export async function runChecks(d, tenant) {
   const popup = await d.newPage();
   await d.goto(popup, d.extUrl('popup.html'));
   await d.wait(popup, 800);
-  check('2 project key detected (FNCM)', (await d.text(popup, '#scope-label')).includes('FNCM'));
+  check('2 project key detected (PROJA)', (await d.text(popup, '#scope-label')).includes('PROJA'));
   check('3 popup offers activation', await d.visible(popup, '#activate-button'));
 
   await d.click(popup, '#activate-button');
@@ -434,7 +436,7 @@ Implementation notes the executor needs, so checks 5–20 are not guesswork:
 - **check 6/14 (storage):** `d.evalInExt(async () => Object.keys((await chrome.storage.sync.get('jiraFieldVisibility:v3'))['jiraFieldVisibility:v3'] ?? {}))`.
 - **check 7 (hidden):** assert on `getComputedStyle(el).display === 'none'` — hidden state is expressed *two* ways (a rule in `#jfv-hidden-style`, or `data-jfv-hidden="true"` + `styles.css:19-21`, see `visibility-engine.ts:128-164`), and computed style is the only assertion that covers both.
 - **check 10 (SPA):** navigate by clicking a link inside Jira if one exists, otherwise `history.pushState` + a real in-app link; a full `goto` is not an SPA transition and would not exercise HR-8.
-- **check 16 (deactivate):** click `.jfv-deactivate-btn` inside the `.jfv-project-group` whose `.jfv-project-heading` text contains `FNTM` — there are two groups, so an unscoped click hits the wrong one.
+- **check 16 (deactivate):** click `.jfv-deactivate-btn` inside the `.jfv-project-group` whose `.jfv-project-heading` text contains `PROJB` — there are two groups, so an unscoped click hits the wrong one.
 - **check 17/18 (settings):** write them directly, `d.evalInExt(() => chrome.storage.sync.set({'jiraFieldVisibility:settings:v1': {showFieldButtons:false, debugOutline:false, shrinkCover:true, coverHeightPx:40}}))`, then wait `SETTLE` — the content script reacts to `storage.onChanged`, no reload needed. Reset to defaults `{true,false,false,80}` afterwards.
 - **check 18 skip condition:** if `document.querySelector('div[role="img"][aria-label]:empty')` is null on the issue page, call `skip()` with "tenant has no cover image — see docs/TESTPLAN.md".
 - **check 20:** `/jira/settings/…` is eligible by path (`/jira/`) but has no issue; use `${ORIGIN}/wiki` or `${ORIGIN}/people`, which fail the path gate outright.
@@ -498,14 +500,14 @@ Note: the popup checks (2, 3, 4) need `readPopup(popup, popupUrl, issue)` semant
 
 ```bash
 npm run build
-node scripts/pw-real.mjs fieldninjaforjira.atlassian.net
+node scripts/pw-real.mjs <retired test site>
 ```
 Expected: first run may open one window for login (session then persists in `.playwright-jira-profile/`); afterwards fully headless. Expected output: `chrome: 20/20 passed`. Any FAIL must be triaged as a real bug or a real timing problem — never by loosening the assertion.
 
 - [x] **Step 5: Add the npm script**
 
 ```json
-"e2e:chrome": "node scripts/pw-real.mjs fieldninjaforjira.atlassian.net"
+"e2e:chrome": "node scripts/pw-real.mjs <retired test site>"
 ```
 
 - [x] **Step 6: Commit**
@@ -687,7 +689,7 @@ git commit -m "test: headless Firefox e2e via puppeteer BiDi"
 Contents, in this order:
 
 1. **Layers** — table: unit (vitest/happy-dom), integration (puppeteer + static fixtures, `dist/`), real-tenant e2e (Chrome + Firefox, this plan). What each layer can and cannot prove.
-2. **One-time setup** — Atlassian API token; `JIRA_EMAIL` / `JIRA_API_TOKEN`; `npm run seed:jira`; the manual cover-image step on `FNCM-1`; the one headed login per browser profile.
+2. **One-time setup** — Atlassian API token; `JIRA_EMAIL` / `JIRA_API_TOKEN`; `npm run seed:jira`; the manual cover-image step on `PROJA-1`; the one headed login per browser profile.
 3. **Tenant shape** — the two tables from Task 1, plus a pointer to `tests/tenant.json` as the source of truth.
 4. **Running it** — `npm test`, `npm run e2e:chrome`, `npm run e2e:firefox`, `npm run e2e`.
 5. **The 20 checks** — the table from Task 2 with its spec column.
@@ -697,7 +699,7 @@ Contents, in this order:
 
 - [x] **Step 2: Update `docs/SPEC.md` §10**
 
-Add a bullet to the test contract: real-tenant e2e covers activation, per-issue-type isolation, scope isolation, settings, and Chrome/Firefox parity against `fieldninjaforjira.atlassian.net`; see `docs/TESTPLAN.md`.
+Add a bullet to the test contract: real-tenant e2e covers activation, per-issue-type isolation, scope isolation, settings, and Chrome/Firefox parity against `<retired test site>`; see `docs/TESTPLAN.md`.
 
 - [x] **Step 3: Update `CLAUDE.md` → Browser Testing**
 
@@ -733,14 +735,14 @@ npm run e2e                # builds both targets, then Chrome + Firefox real-ten
 
 Success = `npm test` green, `chrome: 20/20 passed`, `firefox: 20/20 passed`, and `git status` clean afterwards (a dirty `tests/tenant.json` means the seed is not idempotent).
 
-Manual, once per tenant lifetime: cover image on `FNCM-1`, and one headed login per browser profile.
+Manual, once per tenant lifetime: cover image on `PROJA-1`, and one headed login per browser profile.
 
 ## Risks
 
 | Risk | Handling |
 |---|---|
 | Account lacks Jira admin → cannot create fields/screens | Task 1 Step 2 detects this before any writes; stop and report |
-| Team-managed (`FNTM`) project template key rejected by the tenant | Fall back to `gh-simplified-agility-scrum`; if both fail, create `FNTM` by hand and re-run the seed (it will detect and reuse it) |
+| Team-managed (`PROJB`) project template key rejected by the tenant | Fall back to `gh-simplified-agility-scrum`; if both fail, create `PROJB` by hand and re-run the seed (it will detect and reuse it) |
 | `browser.installExtension` missing/broken in Puppeteer 24 | Task 3 Step 5 fails loudly; documented fallback is `web-ext run` + manual checklist, user decides |
 | Jira DOM shifts and breaks a selector | Checks assert on the extension's own markers (`.jfv-field-toggle`, `#jfv-hidden-style`, `data-jfv-hidden`), not on Jira's DOM — the only Jira-dependent parts are URLs and the popup's `#scope-label` text |
 | Flaky timing on a slow tenant | `SETTLE` is a single constant in `e2e-checks.mjs`; raise it there, never by weakening an assertion |

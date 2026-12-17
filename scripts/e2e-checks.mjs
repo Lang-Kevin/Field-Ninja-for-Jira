@@ -1,10 +1,10 @@
-// Browser-agnostic e2e assertions for Field Ninja, run against the seeded test
-// tenant (see scripts/jira-seed.mjs + tests/tenant.json). Both launchers
+// Browser-agnostic e2e assertions for Field Ninja, run against the site named in
+// the local tenant file (tests/tenant.local.json). Both launchers
 // (Chrome/playwright, Firefox/puppeteer-BiDi) implement the same `driver` shape
 // and call runChecks() — so a Chrome/Firefox behaviour divergence shows up as a
 // differing pass list, not as two drifting scripts.
 //
-// The tenant renders in German. Every assertion here must be locale-independent:
+// The tenant may render in any language. Every assertion here must be locale-independent:
 // data-testid substrings, our own class names, computed style — never label text.
 const SETTLE = 6000; // issue view; the content script debounces 300ms + settle-polls
 const NAV_SETTLE = 8000; // issue navigator is slower still
@@ -22,11 +22,16 @@ export async function runChecks(d, tenant) {
   };
 
   const ORIGIN = `https://${tenant.host}`;
-  const CM = tenant.projects.FNCM;
-  const TM = tenant.projects.FNTM;
-  const taskKey = CM.sampleIssues.Task;
-  const bugKey = CM.sampleIssues.Bug;
-  const tmKey = TM.sampleIssues.Task;
+  // Two projects: the first needs two sample issues of different types, the second one.
+  const [PK, SK] = tenant.e2e?.projects ?? Object.keys(tenant.projects ?? {}).slice(0, 2);
+  if (!PK || !SK) throw new Error('tenant file needs two projects (e2e.projects or projects)');
+  const CM = tenant.projects?.[PK]?.sampleIssues;
+  const TM = tenant.projects?.[SK]?.sampleIssues;
+  if (!CM || !TM) throw new Error(`tenant file lacks projects.${PK}/${SK}.sampleIssues`);
+  const taskKey = CM.Task ?? Object.values(CM)[0];
+  const bugKey = CM.Bug ?? Object.values(CM).find((k) => k !== taskKey);
+  const tmKey = TM.Task ?? Object.values(TM)[0];
+  if (!taskKey || !bugKey || !tmKey) throw new Error(`need two sample issues in ${PK} and one in ${SK}`);
 
   const TOGGLE = '.jfv-field-toggle';
   const HIDDEN = '[data-jfv-hidden]';
@@ -44,7 +49,7 @@ export async function runChecks(d, tenant) {
   // otherwise carry an activation over and silently invert check 1.
   await d.evalInExt(() => chrome.storage.sync.clear());
 
-  // --- FNCM Task: activation + hiding ---------------------------------------
+  // --- primary project Task: activation + hiding -----------------------------
   const issue = await d.newPage();
   await d.goto(issue, `${ORIGIN}/browse/${taskKey}`);
   await d.wait(issue, SETTLE);
@@ -55,26 +60,79 @@ export async function runChecks(d, tenant) {
   await d.refreshPopup?.(popup, issue);
   await d.wait(popup, 800);
   const scope = await d.text(popup, '#scope-label');
-  check('2 project key detected (FNCM)', scope.includes('FNCM'), scope);
+  check(`2 project key detected (${PK})`, scope.includes(PK), scope);
   check('3 popup offers activation', await d.visible(popup, '#activate-button'));
 
   await d.click(popup, '#activate-button');
   await d.wait(issue, SETTLE);
   const nToggles = await d.count(issue, TOGGLE);
-  check('4 activation applies without reload', nToggles > 0, `${nToggles} toggles`);
+  // Work-item layout row rule (label-first): rows = `work-item-field.<t>.<id>.label` outside linked items;
+  // container = nearest ancestor (<=6 up) that is or contains the state element `<P>.<state>`
+  // (holds `<P>.value-container`); if it also holds another field's label, the state element itself.
+  // One page function (serialised, no closures); checks 4 and 22 both read its result.
+  const rowStats = await d.evalPage(issue, () => {
+    if (!document.querySelector('[data-testid="work-item-layout.columns"]')) return null;
+    const SUB = ['label', 'value-container', 'tag-group', 'trailing-actions', 'label-reveal'];
+    const linked = '[data-testid="linked-work-items.linked-work-items"]';
+    const all = [...document.querySelectorAll('[data-testid^="work-item-field."]')].filter((e) => !e.closest(linked));
+    const seg = (e) => e.getAttribute('data-testid').split('.');
+    const labels = all.filter((e) => seg(e).length === 4 && seg(e)[3] === 'label');
+    const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+    let withToggle = 0;
+    let named = 0;
+    for (const l of labels) {
+      const P = seg(l).slice(0, 3).join('.');
+      const S = all.find((e) => seg(e).length === 4 && e.getAttribute('data-testid').startsWith(P + '.') && !SUB.includes(seg(e)[3]) && e.querySelector(`[data-testid="${P}.value-container"]`));
+      let c = null;
+      if (S) {
+        let cur = l.parentElement;
+        for (let i = 0; i < 6 && cur && cur !== document.body; i++, cur = cur.parentElement) {
+          if (cur === S || cur.contains(S)) { c = cur; break; }
+        }
+        if (c && labels.some((o) => !o.getAttribute('data-testid').startsWith(P + '.') && c.contains(o))) c = S;
+      }
+      const t = c && c.querySelector('.jfv-field-toggle');
+      if (!t) continue;
+      withToggle++;
+      const cl = l.cloneNode(true);
+      cl.querySelectorAll('.jfv-field-toggle').forEach((x) => x.remove());
+      const text = norm(cl.textContent);
+      if (text !== '' && norm(t.getAttribute('aria-label')).includes(text)) named++;
+    }
+    return { rows: labels.length, withToggle, named };
+  });
+  check(
+    '4 activation applies without reload',
+    nToggles > 0 && (!rowStats || (rowStats.rows > 0 && rowStats.withToggle === rowStats.rows)),
+    rowStats ? `${nToggles} toggles, ${rowStats.withToggle}/${rowStats.rows} rows` : `${nToggles} toggles`
+  );
 
   // Protected fields are matched by testid substring in field-registry.ts, which
   // is the locale-independent path — never by the (German) heading text.
   const prot = await d.evalPage(issue, () => {
-    const sel = '[data-testid*="issue-field-summary"], [data-testid*="issue-field-status"]';
+    const sel =
+      '[data-testid*="issue-field-summary"], [data-testid*="issue-field-status"], ' +
+      '[data-testid="work-item-layout.layout-header.summary-field-wrapper"], ' +
+      '[data-testid^="issue.fields.status.common.ui.status-lozenge."]';
     const nodes = [...document.querySelectorAll(sel)];
-    return { found: nodes.length, withToggle: nodes.filter((n) => n.querySelector('.jfv-field-toggle')).length };
+    const hosted = (n) => !!(n.closest('[data-jfv-host]') || n.querySelector('[data-jfv-host], .jfv-field-toggle'));
+    return { found: nodes.length, withToggle: nodes.filter(hosted).length };
   });
   check(
     '5 Summary/Status have no toggle',
     prot.found > 0 && prot.withToggle === 0,
     `${prot.found} protected containers, ${prot.withToggle} with toggle`
   );
+
+  const linked = await d.evalPage(issue, () => {
+    const block = document.querySelector('[data-testid="linked-work-items.linked-work-items"]');
+    return block ? block.querySelectorAll('.jfv-field-toggle').length : null;
+  });
+  if (linked === null) skip('21 no toggle in linked items', 'issue has no linked-items block');
+  else check('21 no toggle in linked items', linked === 0, `${linked} toggles`);
+
+  if (rowStats === null) skip('22 toggle names the field', 'old layout (no work-item-layout.columns)');
+  else check('22 toggle names the field', rowStats.rows > 0 && rowStats.named === rowStats.rows, `${rowStats.named}/${rowStats.rows} rows`);
 
   await d.click(issue, TOGGLE);
   await d.wait(issue, 2500);
@@ -111,7 +169,7 @@ export async function runChecks(d, tenant) {
   // A full goto is not an SPA transition. The issue navigator's row links are
   // real in-app links, so clicking one exercises the pushState path.
   const nav = await d.newPage();
-  await d.goto(nav, `${ORIGIN}/issues?jql=${encodeURIComponent(`project=FNCM ORDER BY created ASC`)}`);
+  await d.goto(nav, `${ORIGIN}/issues?jql=${encodeURIComponent(`key=${taskKey}`)}`);
   await d.wait(nav, NAV_SETTLE);
   const rowLink = `a[href*="/browse/${taskKey}"]`;
   if ((await d.count(nav, rowLink)) > 0) {
@@ -141,7 +199,7 @@ export async function runChecks(d, tenant) {
   check('12 bare /issues -> no [jfv] error', bareErrs.length === 0, bareErrs.join(' | '));
   await d.close(bare);
 
-  // --- FNTM: separate scope --------------------------------------------------
+  // --- second project: separate scope ----------------------------------------
   const tm = await d.newPage();
   await d.goto(tm, `${ORIGIN}/browse/${tmKey}`);
   await d.wait(tm, SETTLE);
@@ -149,7 +207,7 @@ export async function runChecks(d, tenant) {
   await d.refreshPopup?.(popup, tm);
   await d.wait(popup, 800);
   const scopeTm = await d.text(popup, '#scope-label');
-  check('13 second project not activated, scope detected', tmToggles0 === 0 && scopeTm.includes('FNTM'), scopeTm);
+  check('13 second project not activated, scope detected', tmToggles0 === 0 && scopeTm.includes(SK), scopeTm);
 
   await d.click(popup, '#activate-button');
   await d.wait(tm, SETTLE);
@@ -167,18 +225,18 @@ export async function runChecks(d, tenant) {
     [...document.querySelectorAll('.jfv-project-heading')].map((h) => h.textContent ?? '')
   );
   const joined = headings.join(' | ');
-  check('15 options lists both projects', joined.includes('FNCM') && joined.includes('FNTM'), joined);
+  check('15 options lists both projects', joined.includes(PK) && joined.includes(SK), joined);
 
   // Two groups on the page — an unscoped click hits the wrong one.
-  const clicked = await d.evalPage(opts, () => {
+  const clicked = await d.evalPage(opts, (sk) => {
     const g = [...document.querySelectorAll('.jfv-project-group')].find((x) =>
-      (x.querySelector('.jfv-project-heading')?.textContent ?? '').includes('FNTM')
+      (x.querySelector('.jfv-project-heading')?.textContent ?? '').includes(sk)
     );
     const btn = g?.querySelector('.jfv-deactivate-btn');
     if (!btn) return false;
     btn.click();
     return true;
-  });
+  }, SK);
   await d.wait(opts, 1500);
   await d.goto(tm, `${ORIGIN}/browse/${tmKey}`);
   await d.wait(tm, SETTLE);
@@ -186,7 +244,7 @@ export async function runChecks(d, tenant) {
   const keysAfterDeact = await scopeKeys();
   check(
     '16 deactivate stops applying but keeps prefs',
-    clicked && tmAfter === 0 && keysAfterDeact.some((k) => k.includes(':FNTM:')),
+    clicked && tmAfter === 0 && keysAfterDeact.some((k) => k.includes(`:${SK}:`)),
     `${tmAfter} toggles, keys: ${keysAfterDeact.join(', ')}`
   );
   await d.close(tm);

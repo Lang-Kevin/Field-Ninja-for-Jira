@@ -274,3 +274,41 @@ describe('board detail-panel scoping', () => {
     );
   });
 });
+
+describe('preview-panel root', () => {
+  const PANEL = 'preview-panels.preview-panel';
+  it.each([
+    ['/issues', '?selectedIssue=ABC-1'],
+    ['/jira/software/c/projects/ABC/boards/1', '?selectedIssue=ABC-1'],
+  ])('scopes %s to the preview panel', (p, q) => {
+    loadFixtureIntoDom('jira-work-item-preview.html');
+    setLocation(p, q);
+    const root = getIssueRoot() as Element;
+    expect(root.getAttribute('data-testid')).toBe(PANEL);
+    expect(listFields(root)).toHaveLength(8);
+  });
+
+  it('is an empty fragment without the panel, and document on /browse/', () => {
+    document.body.innerHTML = '<div data-testid="platform-board-kit.ui.column"></div>';
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    expect(getIssueRoot()).toBeInstanceOf(DocumentFragment);
+    expect(getIssueRoot().querySelectorAll('*')).toHaveLength(0);
+    setLocation('/jira/browse/ABC-1');
+    expect(getIssueRoot()).toBe(document);
+  });
+
+  it('prefers the modal over the preview panel when both exist', () => {
+    document.body.innerHTML =
+      '<div data-testid="issue.views.issue-details.issue-modal.modal-dialog"><section data-testid="preview-panels.preview-panel"></section></div>';
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    expect((getIssueRoot() as Element).getAttribute('data-testid')).toBe('issue.views.issue-details.issue-modal.modal-dialog');
+  });
+
+  it('keeps the narrower issue-layout root for an old-layout body inside the preview and still scans the legacy field', () => {
+    loadFixtureIntoDom('jira-work-item-preview-legacy.html');
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    const root = getIssueRoot() as Element;
+    expect(root.getAttribute('data-testid')).toContain('issue-details.issue-layout');
+    expect(listFields(root)).toHaveLength(1);
+  });
+});

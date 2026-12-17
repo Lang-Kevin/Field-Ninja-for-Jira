@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
-import { listFields, listPanels, listMainPanels, withMainPanels, listSections, listUndetectedCandidates } from '../../src/lib/field-registry';
+import { listFields, listPanels, listMainPanels, withMainPanels, listSections, listUndetectedCandidates, listControls } from '../../src/lib/field-registry';
 import { JIRA_SELECTORS } from '../../src/lib/jira-selectors';
 
 function loadFixtureIntoDom(fileName: string): void {
@@ -484,5 +484,24 @@ describe('listMainPanels', () => {
     const all = withMainPanels([...listFields(document.body), ...listPanels(document.body)], main);
     expect(all.some((f) => f.id === 'main:forms')).toBe(false);
     expect(all.some((f) => f.protected)).toBe(true);
+  });
+});
+
+describe('work-item layout dispatch', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('uses the work-item scanner when the layout marker is present', () => {
+    loadFixtureIntoDom('jira-work-item-full.html');
+    expect(listFields(document)).toHaveLength(8);
+    expect(listPanels(document).map((m) => m.id)).toContain('app:app-1/mod-a');
+    expect(listControls(document).map((m) => m.id).sort()).toEqual(['ctl:ai-agents', 'ctl:rovo']);
+    expect(listSections(document)).toHaveLength(0);
+  });
+
+  it('keeps the legacy scanner on the old layout', () => {
+    loadFixtureIntoDom('jira-issue-new-view.html');
+    expect(listFields(document).length).toBeGreaterThan(0);
   });
 });

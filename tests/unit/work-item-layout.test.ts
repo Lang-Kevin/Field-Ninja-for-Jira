@@ -60,16 +60,23 @@ describe('work-item-layout scanner', () => {
     expect(ids).toEqual(expect.arrayContaining(['sec:dev', 'sec:automation']));
     expect(ids).not.toContain('sec:details');
     expect(ids).not.toContain('sec:apps');
+    const p = listWorkItemPanels(document);
+    expect(p.find((m) => m.id === 'sec:dev')!.label).toBe('Development');
+    expect(p.find((m) => m.id === 'sec:automation')!.label).toBe('Automation');
   });
   it('controls: agents and rovo, compact, legacy ids', () => {
     const c = listWorkItemControls(document);
     expect(c.map((m) => m.id).sort()).toEqual(['ctl:ai-agents', 'ctl:rovo']);
     expect(c.every((m) => m.compact)).toBe(true);
+    const rovoBtn = document.querySelector('[data-testid="platform-ai-button"]')!;
+    const agentsBtn = document.querySelector('[data-testid="work-item-agents-button.button"]')!;
+    expect(c.find((m) => m.id === 'ctl:rovo')!.containerNode).toBe(rovoBtn.parentElement);
+    expect(c.find((m) => m.id === 'ctl:ai-agents')!.containerNode).toBe(agentsBtn.parentElement);
   });
-  it('sections = field groups and the apps section, never details', () => {
+  it('sections = exactly the apps section; never field groups or details', () => {
     const s = listWorkItemSections(document).map((e) => e.getAttribute('data-testid'));
-    expect(s.filter((t) => t === 'work-item-dynamic-field-mapper.pinned-fields-section')).toHaveLength(2);
-    expect(s).toContain('work-item-layout.layout-sidebar.reorder-section.apps');
+    expect(s).toEqual(['work-item-layout.layout-sidebar.reorder-section.apps']);
+    expect(s).not.toContain('work-item-dynamic-field-mapper.pinned-fields-section');
     expect(s).not.toContain('work-item-layout.layout-sidebar.reorder-section.details');
   });
   it('field rows inside linked items are ignored', () => {

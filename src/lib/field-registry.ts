@@ -12,7 +12,15 @@
 import type { FieldMeta, TabMeta } from '../types/field-meta';
 import { deriveFieldId, normalizeLabel, hashString } from './field-id';
 import { JIRA_SELECTORS } from './jira-selectors';
-import { appIdFromTestid, rovoControl } from './work-item-layout';
+import {
+  appIdFromTestid,
+  rovoControl,
+  isWorkItemLayout,
+  listWorkItemFields,
+  listWorkItemPanels,
+  listWorkItemControls,
+  listWorkItemSections,
+} from './work-item-layout';
 
 /**
  * Provisional selector for a "field container" marker element — the
@@ -405,6 +413,7 @@ function findHeadingOnlyCandidates(scope: ParentNode): Element[] {
  */
 export function listFields(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemFields(scope);
   const byId = new Map<string, FieldMeta>();
 
   let candidates: Element[] = [];
@@ -587,6 +596,7 @@ export function listTabs(root?: ParentNode): TabMeta[] {
  */
 export function listSections(root?: ParentNode): HTMLElement[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemSections(scope);
   try {
     return Array.from(scope.querySelectorAll(SECTION_SELECTOR)).filter(
       (el): el is HTMLElement =>
@@ -607,6 +617,7 @@ export function listSections(root?: ParentNode): HTMLElement[] {
  */
 export function listPanels(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemPanels(scope);
   const byId = new Map<string, FieldMeta>();
 
   let candidates: Element[] = [];
@@ -672,14 +683,13 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
 /**
  * Status-row buttons (Agents, coding tool, Improve) and the floating Rovo
  * button. Labels are fixed English — Jira's own text/aria-labels are localized.
- * Rovo: nearest fixed-position ancestor within 3 levels (the 48x48 wrapper
- * chain), else the button's parent. ponytail: jsdom/real CSS only; inline or
- * stylesheet position both work via getComputedStyle.
+ * Rovo: see `rovoControl` in work-item-layout.ts (shared by both layouts).
  * Coding tool has no testid/id: matched structurally (status-row child with a
  * button svg path and no testid anywhere), id = hash of the path's `d`.
  */
 export function listControls(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
+  if (isWorkItemLayout(scope)) return listWorkItemControls(scope);
   const out: FieldMeta[] = [];
   const add = (id: string, label: string, node: Element | null, container: Element | null | undefined) => {
     if (node instanceof HTMLElement && container instanceof HTMLElement) {

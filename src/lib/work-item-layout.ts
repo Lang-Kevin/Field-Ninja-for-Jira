@@ -93,7 +93,7 @@ export function listWorkItemPanels(root: ParentNode): FieldMeta[] {
     }
     for (const el of Array.from(root.querySelectorAll<HTMLElement>(W.sidebarSection))) {
       const key = (el.getAttribute('data-testid') ?? '').slice(SIDEBAR_PREFIX.length);
-      if (HIDEABLE_SECTIONS[key]) out.push({ id: `sec:${key}`, label: HIDEABLE_SECTIONS[key], node: el, containerNode: el, protected: false });
+      if (Object.hasOwn(HIDEABLE_SECTIONS, key)) out.push({ id: `sec:${key}`, label: HIDEABLE_SECTIONS[key], node: el, containerNode: el, protected: false });
     }
   } catch {
     /* never throws */
@@ -118,10 +118,14 @@ export function listWorkItemControls(root: ParentNode): FieldMeta[] {
   return out;
 }
 
-/** Field groups and the apps section. `details` is excluded: its "Show more details" button reveals unrendered fields. */
+/**
+ * Apps section only. Section state in content-entry is keyed by data-testid, and the
+ * pinned-fields-section groups share one testid (hiding one would hide all); `details` is
+ * excluded too: its "Show more details" button reveals unrendered fields.
+ */
 export function listWorkItemSections(root: ParentNode): HTMLElement[] {
   try {
-    return Array.from(root.querySelectorAll<HTMLElement>(`${W.fieldGroup}, [data-testid="${SIDEBAR_PREFIX}apps"]`));
+    return Array.from(root.querySelectorAll<HTMLElement>(`[data-testid="${SIDEBAR_PREFIX}apps"]`));
   } catch {
     return [];
   }

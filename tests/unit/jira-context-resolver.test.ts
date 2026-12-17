@@ -274,3 +274,25 @@ describe('board detail-panel scoping', () => {
     );
   });
 });
+
+describe('preview-panel root', () => {
+  const PANEL = 'preview-panels.preview-panel';
+  it.each([
+    ['/issues', '?selectedIssue=ABC-1'],
+    ['/jira/software/c/projects/ABC/boards/1', '?selectedIssue=ABC-1'],
+  ])('scopes %s to the preview panel', (p, q) => {
+    loadFixtureIntoDom('jira-work-item-preview.html');
+    setLocation(p, q);
+    const root = getIssueRoot() as Element;
+    expect(root.getAttribute('data-testid')).toBe(PANEL);
+    expect(listFields(root)).toHaveLength(6);
+  });
+
+  it('is an empty fragment without the panel, and document on /browse/', () => {
+    document.body.innerHTML = '<div data-testid="platform-board-kit.ui.column"></div>';
+    setLocation('/issues', '?selectedIssue=ABC-1');
+    expect(getIssueRoot().querySelectorAll('*')).toHaveLength(0);
+    setLocation('/jira/browse/ABC-1');
+    expect(getIssueRoot()).toBe(document);
+  });
+});

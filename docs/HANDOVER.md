@@ -1,63 +1,32 @@
-# Handover — 2026-10-09
+# Handover — 2026-12-17
 
-## Status
+## State
 
-Branch `test/cross-browser-e2e` → PR against `main`. Storage v4 code-complete (plan T1–T11 done). `tsc` clean, build + `build:firefox` OK, vitest unit 260/260, integration 11/11. e2e not re-run after storage v4 (needs real tenant).
+- Branch `fix/work-item-layout` → PR #5 against `main`, merge approved by user 2026-12-17 (check `gh pr view 5`). PR #3, #4 merged; PR #1 closed.
+- Version 0.4.6: Jira work-item layout support + seeded test site retired.
+- Uncommitted, user's own, never stage: `CLAUDE.md`, `fail.png`, `needed.png`.
+- Session SHAs: e4ebc5a 5048506 d8c4da5 c3d3b0e 1db1aa7 b64696f 518adae 6a20df1 45d9eff 686e1ab 8920955 ba77f07 7907105 c126cb5.
+- gh: active account is not the repo owner — per command `GH_TOKEN="$(gh auth token --user Lang-Kevin)"`, never switch accounts.
 
-## Done
+## Next 3 steps
 
-Earlier on this branch:
-- b845424 refactor(selectors): Jira DOM selectors centralized in `src/lib/jira-selectors.ts`
-- 6164e3d feat(popup): wait for activation ACK instead of fixed 200ms sleep
-- 6a3328a feat(options): search box filters saved prefs by project
-- 861407d test: unit tests for service worker + toggle overlay
-- 3301185 test(firefox): `hasSession()` ignores expired session cookies
+1. **Stray toggles on old-layout service-desk issues** (user: investigate next). One issue showed 37 toggles, 8 on protected elements (avatar parts, side-panel container, breadcrumb). First build `main` before 0.4.6 and compare — unknown whether pre-existing. Own branch from `main`.
+2. **Firefox e2e on the new layout** — never run; needs the user's one-time manual login in `.firefox-jira-profile`, then `npm run e2e:firefox`.
+3. Build + hand over the 0.4.6 store zip (memory `cws-publish-state`); store screenshots still stale.
 
-Storage v4 (spec `docs/superpowers/specs/2026-10-08-storage-v4-design.md`, plan `docs/superpowers/plans/2026-10-09-storage-v4.md`):
-- e9353e7 T1 key helpers + `SYNC_QUOTA` (`src/types/prefs.ts`)
-- d4b2345, d62cb57 T5 `validateExport` (`src/lib/export-schema.ts`)
-- b68e1f2, 91f667f T2 per-project shards `jiraFieldVisibility:v4:${host}:${projectKey}`, `StorageQuotaError`, `getSyncUsage`
-- 857ca3a T10 e2e checks + integration seed read v4
-- 9d54767 T7 popup usage line + inline quota errors
-- d639913 T3 `migrateV3ToV4` + `pruneLocalCaches`
-- a0e30ac T6 service worker: migrate → prune → dropLegacy → reinject
-- 6738e08, a8a4ae8 T4 `writeBuckets` / `mergeActivations` / `listKnownBuckets` / `buildExport`
-- 3b29421, d60512c T8 options usage line, errors, export/import
-- 55cfff7, 401f560 T9 "Copy to…" panel + options styles
-- 59158b8, f83c004 T11 SPEC (HR-3, HR-21), CHANGELOG, TESTPLAN
+## Blockers / decisions needed
 
-## Rejected
+- None open. Firefox run waits on the user's login.
 
-Navigation API for SPA detection: `currententrychange` fires synchronously inside `pushState` before Jira re-renders, so the resolver read a stale issue type. The 300ms href poll stays.
+## Pointers
 
-## Open
-
-- **Final whole-branch review not done** (aborted by usage limit). Run it on the most capable model over `aaf94ba..HEAD` before merging, then one fix wave.
-- Parked minor findings from per-task reviews (candidates for that fix wave):
-  - popup `init()` awaits `refreshUsage()` unguarded → a `getSyncUsage` reject skips listener wiring (`src/popup/popup.ts`)
-  - `quotaMessage` says "per minute" for the hourly write-rate limit
-  - corrupt shard values (`null`/string) throw in `expandShards` / `buildExport` / `pruneLocalCaches` → add one `isShard` guard
-  - `migrateV3ToV4`: non-object v3 is never removed, so prune stays disabled; total-quota check also runs when nothing is migrated
-  - `writeBuckets` has no `MAX_ITEMS` (512) precheck → misleading "100 KB full" message
-  - `mergeActivations` writes even when nothing changed
-  - service worker: `pruneLocalCaches` and `tabs.query` not individually guarded
-  - `role=status` messages may not be announced when un-hidden in the same tick (options + popup)
-  - error text `#de350b` on `#f4f5f7` ≈ 4.1:1 contrast (options + popup)
-  - export filename uses the UTC date
-- Mixed versions: v3 removal syncs to devices on ≤ 0.4.0, which then show no prefs until they update.
-
-## Known gaps
-
-- Firefox runner has no BiDi console channel, so checks 12/20 miss content-script-world `[jfv]` errors.
-- Options search, popup ACK poll, export/import and "Copy to…" are only unit-tested, not e2e.
-
-## User-only
-
-- Review and merge the PR.
-- Manual TESTPLAN items 21–25 (storage v4) on the real tenant; `npm run e2e`.
-- Chrome Web Store upload (version bump first).
-- Cover-shrink check in real Chrome (needs a tenant issue with a cover image).
+- Layout facts + traps: memory `jira-work-item-layout-dom`; plan `docs/superpowers/plans/2026-12-17-work-item-layout.md` (its sections/helper-location text predates rulings: sections return `[]`, helpers live in `work-item-layout.ts`).
+- e2e setup: `docs/TESTPLAN.md` §2–§5a; memory `cross-browser-e2e-state`. Only target = user's work site, read-only.
+- Deferred minors (not fixed): row walk can reach body when root is document; only `click` isolated on toggles (keydown/pointerdown bubble); stale `sectionFieldMap` entry never pruned (`src/content/content-entry.ts`, dev profiles only); hide rule is document-wide; "Open in coding tool"/"Improve" controls not detected.
+- Older parked minors from storage v4: `git show facdf4d:docs/HANDOVER.md` → "Open".
 
 ## Verify
 
-`npm run typecheck && npm run build && npm run build:firefox && npx vitest run && npm run e2e`
+- `npm run typecheck && npm test` → 328/328.
+- `npm run e2e:local` → chrome 22/22 (18 skips: no cover image).
+- After any Jira change: count field labels vs `[data-jfv-host]` and look at a screenshot — green e2e alone is not proof.

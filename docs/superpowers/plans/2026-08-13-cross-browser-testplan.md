@@ -1,5 +1,7 @@
 # Cross-Browser Test Plan (Chrome + Firefox) Implementation Plan
 
+> **Historical (2026-12-17):** the seeded test site, its seed script (`scripts/jira-seed.mjs`, `npm run seed:jira`) and the committed tenant file described below were retired and removed. Current setup: `docs/TESTPLAN.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a repeatable, mostly-headless end-to-end test suite for Field Ninja for Jira that runs the real built extension against a real Jira tenant (`<retired test site>`) in both Chrome and Firefox, with the tenant itself provisioned by script.

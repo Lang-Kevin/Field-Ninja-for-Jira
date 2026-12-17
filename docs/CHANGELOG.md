@@ -6,6 +6,7 @@ Format: gruppiert nach Feature/Milestone, nicht nach Einzel-Commit. Commit-Hashe
 
 Hand-off build `0.4.8` (`manifest.json`/`package.json`).
 
+- fix(scan): an issue opened as a dialog (work-item modal) from search/board in a narrow window now gets toggles.
 - fix(security): persisted hidden tab and section test ids are now CSS-escaped when the hide rules are built (`testIdSelector`); an id containing quotes or backslashes could previously break the rule.
 - docs(privacy): `PRIVACY.md` and `docs/STORE-LISTING.md` now match the code (activated scopes and settings in `storage.sync`, local name cache in `storage.local`, manifest match patterns, `scripting` purpose, export contents); listing version 0.4.8.
 - chore: `license` in `package.json`/`package-lock.json` set to MIT (matches `LICENSE`); `tests/tenant.json` gitignored.

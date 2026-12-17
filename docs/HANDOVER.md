@@ -2,7 +2,7 @@
 
 ## State
 
-- Branch `fix/work-item-layout` → PR #5 against `main`, merge approved by user 2026-12-17 (check `gh pr view 5`). PR #3, #4 merged; PR #1 closed.
+- `main` has 0.4.6 (PR #3, #4, #5 merged; PR #1 closed). Branch `fix/legacy-layout-stray-toggles` (0.4.7, 21f0699 29c4935) → PR #6 against `main`, open, merge is the user's call.
 - Version 0.4.6: Jira work-item layout support + seeded test site retired.
 - Uncommitted, user's own, never stage: `CLAUDE.md`, `fail.png`, `needed.png`.
 - Session SHAs: e4ebc5a 5048506 d8c4da5 c3d3b0e 1db1aa7 b64696f 518adae 6a20df1 45d9eff 686e1ab 8920955 ba77f07 7907105 c126cb5.
@@ -10,7 +10,7 @@
 
 ## Next 3 steps
 
-1. **Stray toggles on old-layout service-desk issues** (user: investigate next). One issue showed 37 toggles, 8 on protected elements (avatar parts, side-panel container, breadcrumb). First build `main` before 0.4.6 and compare — unknown whether pre-existing. Own branch from `main`.
+1. PR #6: old-layout service-desk fix (own container per main-column field, no toggles on unnamed "panel" chrome, `main:request-details`). Verified live in Chrome; main-panel slot change NOT verified live on an incident page (similar incidents / ops expert / forms). Leftover oddities, undecided: toggle on the vote/action bar and on an unnamed user row in the main column.
 2. **Firefox e2e on the new layout** — never run; needs the user's one-time manual login in `.firefox-jira-profile`, then `npm run e2e:firefox`.
 3. Build + hand over the 0.4.6 store zip (memory `cws-publish-state`); store screenshots still stale.
 

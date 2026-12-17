@@ -179,10 +179,29 @@ const MAX_CONTAINER_WALK = 6;
  * ancestor along the way matches FIELD_SELECTOR and ISN'T `originNode`
  * itself, the label belongs to that other field, not to `originNode`.
  */
+const CUSTOM_FIELD_TOKEN = /customfield_\d+/;
+const customFieldToken = (el: Element) => el.getAttribute('data-testid')?.match(CUSTOM_FIELD_TOKEN)?.[0];
+
+/**
+ * Whether `p` holds a field of a DIFFERENT custom field than `originNode` (by
+ * customfield_N token). A container that does is shared chrome (e.g. a whole
+ * tab), never one field's row. Tokenless siblings are ignored: they're parts of
+ * one field (labels read-view + edit button) that legitimately share a row.
+ */
+function hasForeignField(p: Element, originNode: Element): boolean {
+  const own = customFieldToken(originNode);
+  return Array.from(p.querySelectorAll(FIELD_SELECTOR)).some((m) => {
+    const t = customFieldToken(m);
+    return !!t && t !== own;
+  });
+}
+
 function isGenuineLabelMatch(labelEl: Element, originNode: Element, scope: Element): boolean {
   if (labelEl.tagName !== 'LABEL') {
     try {
-      if (labelEl.matches(FIELD_SELECTOR)) {
+      // A heading testid `...customfield_N.label` is the label of field N itself.
+      const own = customFieldToken(labelEl);
+      if (labelEl.matches(FIELD_SELECTOR) && !(own && own === customFieldToken(originNode))) {
         // A non-<label> LABEL_SELECTOR match (e.g. a `[data-testid*="label"]`
         // div) that ALSO matches FIELD_SELECTOR is itself a field's own value
         // node (e.g. "issue-field-labels"), not evidence of a labeled row —
@@ -262,6 +281,9 @@ export function findContainer(node: Element): Element {
       let p: Element | null = node.parentElement;
       for (let i = 0; i < MAX_CONTAINER_WALK && p; i++) {
         try {
+          // Stop before a container that also holds another field: climbing
+          // past it would make the whole shared block this field's container.
+          if (hasForeignField(p, node)) break;
           if (!p.matches(SORTABLE_CHROME_EXCLUDE_SELECTOR) && hasGenuineLabel(p, node)) {
             return p;
           }
@@ -286,6 +308,9 @@ export function findContainer(node: Element): Element {
  * 3. The element's own trimmed text content, truncated to 60 chars.
  * 4. 'unknown field' as a last resort.
  */
+const FALLBACK_LABEL = 'unknown field';
+const MAIN_PANEL_ANCHORS = JIRA_SELECTORS.mainPanels.map((m) => m.anchor).join(', ');
+
 function deriveLabel(el: Element): string {
   try {
     const ariaLabel = el.getAttribute('aria-label');
@@ -330,7 +355,7 @@ function deriveLabel(el: Element): string {
     // ignore and fall through
   }
 
-  return 'unknown field';
+  return FALLBACK_LABEL;
 }
 
 /**
@@ -648,6 +673,14 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
       if (!isApp && el.matches(SORTABLE_CHROME_EXCLUDE_SELECTOR)) {
         continue;
       }
+      // Emitted by listMainPanels (fixed label, stable id) — never also generically.
+      if (el.matches(MAIN_PANEL_ANCHORS)) {
+        continue;
+      }
+      // Images/buttons are never a panel container (e.g. avatar--image, expand-button).
+      if (el.tagName === 'IMG' || el.tagName === 'BUTTON') {
+        continue;
+      }
       // Stable app id: drop envId (changes per environment), keep appId + moduleKey.
       const app = appIdFromTestid(el.getAttribute('data-testid') ?? '');
       const title = isApp ? el.querySelector(JIRA_SELECTORS.panelTitle)?.textContent?.trim() : '';
@@ -656,6 +689,12 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
         continue;
       }
       const label = title || deriveLabel(el);
+      // Un-nameable chrome matched only by the substring "panel" (side-panel
+      // container, avatar wrappers, breadcrumb): skipped; the observer re-scans
+      // if a label renders later.
+      if (!isApp && label === FALLBACK_LABEL) {
+        continue;
+      }
       const id = app ?? deriveFieldId(el, label);
 
       // ponytail: climb to parent only when it wraps the panel title sibling

@@ -718,3 +718,44 @@ export function listControls(root?: ParentNode): FieldMeta[] {
   }
   return out;
 }
+
+const MAIN_SLOT_MAX_WALK = 8; // anchor -> slot depth observed: forms 1, similar 4, ops 5
+const MAIN_STACK_MIN_CHILDREN = 5; // live stack has 19 children; panel-internal ancestors <= 2
+
+/**
+ * Main-column JSM panels (Similar incidents, Ops Expert, Forms). node = anchor,
+ * containerNode = slot: first ancestor (incl. anchor) whose parent is the wide
+ * panel stack. Slot containing another entry's anchor is rejected.
+ */
+export function listMainPanels(root?: ParentNode): FieldMeta[] {
+  const scope = root ?? document;
+  const found: { id: string; label: string; node: HTMLElement; slot: HTMLElement }[] = [];
+  for (const { id, label, anchor } of JIRA_SELECTORS.mainPanels) {
+    try {
+      const node = scope.querySelector(anchor);
+      if (!(node instanceof HTMLElement)) continue;
+      let slot: HTMLElement | null = node;
+      for (let i = 0; i < MAIN_SLOT_MAX_WALK && slot; i++, slot = slot.parentElement) {
+        if ((slot.parentElement?.childElementCount ?? 0) >= MAIN_STACK_MIN_CHILDREN) break;
+      }
+      if (!slot || (slot.parentElement?.childElementCount ?? 0) < MAIN_STACK_MIN_CHILDREN) continue;
+      found.push({ id, label, node, slot });
+    } catch {
+      continue;
+    }
+  }
+  return found
+    .filter((a) => !found.some((b) => b !== a && a.slot.contains(b.node)))
+    .map(({ id, label, node, slot }) => ({ id, label, node, containerNode: slot, protected: false }));
+}
+
+/** Surviving `main` (slots that are not body/html and hold no protected field) + every `others` entry outside them. */
+export function withMainPanels(others: FieldMeta[], main: FieldMeta[]): FieldMeta[] {
+  const ok = main.filter(
+    (m) =>
+      m.containerNode !== document.body &&
+      m.containerNode !== document.documentElement &&
+      !others.some((o) => o.protected && m.containerNode.contains(o.node)),
+  );
+  return [...ok, ...others.filter((o) => !ok.some((m) => m.containerNode.contains(o.node)))];
+}

@@ -57,4 +57,10 @@ export const JIRA_SELECTORS = {
   rovoButton: '[data-testid="platform-ai-button"]',
   // Issue cover image: structural match, unscoped, locale-independent.
   cover: 'div[role="img"][aria-label]:empty',
+  // JSM incident main-column panels: fixed English labels, testid anchors only.
+  mainPanels: [
+    { id: 'main:similar-incidents', label: 'Similar incidents', anchor: '[data-testid^="smart-related-issues-panel.ui.similar-incidents"]' },
+    { id: 'main:ops-expert', label: 'Ops Expert (Accelerate incident resolution)', anchor: '[data-testid^="ops-agent-discoverability."]' },
+    { id: 'main:forms', label: 'Forms', anchor: '[data-testid="issue.views.issue-base.content.proforma-forms"]' },
+  ] as readonly { id: string; label: string; anchor: string }[],
 } as const;

@@ -34,7 +34,7 @@ beforeEach(() => {
   (globalThis as any).chrome = { storage: { sync: mockStorage } };
 });
 
-import { computeVisibilityDiff, toggleField, syncCoverStyle } from '../../src/lib/visibility-engine';
+import { computeVisibilityDiff, toggleField, syncCoverStyle, syncCollapsedWrappers } from '../../src/lib/visibility-engine';
 import type { FieldMeta } from '../../src/types/field-meta';
 
 /** Flush a requestAnimationFrame-scheduled callback (happy-dom backs rAF with a timer). */
@@ -216,5 +216,51 @@ describe('syncCoverStyle', () => {
     syncCoverStyle(9999);
     const styleEl = document.getElementById('jfv-cover-style');
     expect(styleEl?.textContent).toContain('600px');
+  });
+});
+
+describe('syncCollapsedWrappers', () => {
+  function box(el: Element, height: number, rendered = true) {
+    (el as any).getBoundingClientRect = () => ({ height, width: 0, top: 0, left: 0, bottom: height, right: 0, x: 0, y: 0 });
+    (el as any).getClientRects = () => (rendered ? [{}] : []);
+  }
+  function setup() {
+    document.body.innerHTML = '<div id="stack"><div id="slot"><div id="inner"><div id="hidden"></div></div></div></div>';
+    const g = (id: string) => document.getElementById(id) as HTMLElement;
+    box(g('stack'), 100);
+    box(g('slot'), 0);
+    box(g('inner'), 0);
+    return g;
+  }
+
+  it('marks rendered 0-height ancestors up to the first non-empty one', () => {
+    const g = setup();
+    syncCollapsedWrappers([g('hidden')]);
+    expect(g('slot').getAttribute('data-jfv-collapsed')).toBe('true');
+    expect(g('inner').getAttribute('data-jfv-collapsed')).toBe('true');
+    expect(g('stack').hasAttribute('data-jfv-collapsed')).toBe(false);
+  });
+
+  it('stops at an unrendered ancestor', () => {
+    const g = setup();
+    box(g('inner'), 0, false);
+    syncCollapsedWrappers([g('hidden')]);
+    expect(document.querySelectorAll('[data-jfv-collapsed]').length).toBe(0);
+  });
+
+  it('unmarks a wrapper whose content came back', () => {
+    const g = setup();
+    syncCollapsedWrappers([g('hidden')]);
+    box(g('slot'), 40);
+    box(g('inner'), 40);
+    syncCollapsedWrappers([g('hidden')]);
+    expect(document.querySelectorAll('[data-jfv-collapsed]').length).toBe(0);
+  });
+
+  it('empty input clears every mark', () => {
+    const g = setup();
+    syncCollapsedWrappers([g('hidden')]);
+    syncCollapsedWrappers([]);
+    expect(document.querySelectorAll('[data-jfv-collapsed]').length).toBe(0);
   });
 });

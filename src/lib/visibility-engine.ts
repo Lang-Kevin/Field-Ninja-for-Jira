@@ -276,3 +276,26 @@ export function toggleField(field: FieldMeta, hidden: boolean): void {
     }
   });
 }
+
+/**
+ * Marks rendered, 0-height ancestors (max 6 up) of hidden nodes with
+ * `data-jfv-collapsed` so CSS can zero their margins (Jira slot wrappers keep
+ * `margin-top` after their content is hidden). Unmarks everything else.
+ */
+export function syncCollapsedWrappers(hiddenNodes: Iterable<Element>): void {
+  const target = new Set<Element>();
+  for (const node of hiddenNodes) {
+    let el = node.parentElement;
+    for (let i = 0; i < 6 && el && el !== document.body; i++, el = el.parentElement) {
+      if (el.getClientRects().length === 0 || el.getBoundingClientRect().height !== 0) break;
+      target.add(el);
+    }
+  }
+  const stale = Array.from(document.querySelectorAll('[data-jfv-collapsed]')).filter((e) => !target.has(e));
+  const missing = [...target].filter((e) => e.getAttribute('data-jfv-collapsed') !== 'true');
+  if (!stale.length && !missing.length) return;
+  markOwnMutation(() => {
+    for (const e of stale) e.removeAttribute('data-jfv-collapsed');
+    for (const e of missing) e.setAttribute('data-jfv-collapsed', 'true');
+  });
+}

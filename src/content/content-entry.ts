@@ -10,7 +10,7 @@
  */
 
 import { getIssueType, getIssueRoot, watchIssueContext } from '../lib/jira-context-resolver';
-import { listFields, listPanels, listControls, listTabs, listSections, listUndetectedCandidates } from '../lib/field-registry';
+import { listFields, listPanels, listControls, listMainPanels, withMainPanels, listTabs, listSections, listUndetectedCandidates } from '../lib/field-registry';
 import {
   getPref,
   onPrefsChanged,
@@ -23,7 +23,7 @@ import {
 } from '../lib/storage-service';
 import { makeScopeKey, fieldLabelKey, tabCacheKey, sectionCacheKey } from '../types/prefs';
 import type { ActivationStore } from '../types/prefs';
-import { computeVisibilityDiff, computeHiddenSelectors, computeHiddenTabs, computeHiddenSections, syncHiddenStylesheet, syncCoverStyle, writeHiddenAttr } from '../lib/visibility-engine';
+import { computeVisibilityDiff, computeHiddenSelectors, computeHiddenTabs, computeHiddenSections, syncHiddenStylesheet, syncCoverStyle, syncCollapsedWrappers, writeHiddenAttr } from '../lib/visibility-engine';
 import { mountFieldToggle } from '../lib/ui-overlay';
 import { observeRoot, markOwnMutation } from '../lib/dom-observer';
 import { isGetFieldsMessage } from '../types/messages';
@@ -33,13 +33,15 @@ import type { FieldMeta } from '../types/field-meta';
 const RESCAN_DEBOUNCE_MS = 300;
 
 /**
- * Combines listFields() (native Jira fields) and listPanels() (third-party
- * sidebar app panels, e.g. Automation/Tempo) into the single field list used
+ * Combines listFields() (native Jira fields), listPanels() (third-party
+ * sidebar app panels, e.g. Automation/Tempo), listControls() (issue-header
+ * controls) and listMainPanels() (main-column panels) into the single list used
  * everywhere this content script needs "all hideable things on the page".
+ * Main panels win: scanner hits inside a main panel's slot are dropped.
  */
 function listAll(root?: ParentNode): FieldMeta[] {
   const byId = new Map<string, FieldMeta>();
-  for (const field of [...listFields(root), ...listPanels(root), ...listControls(root)]) {
+  for (const field of withMainPanels([...listFields(root), ...listPanels(root), ...listControls(root)], listMainPanels(root))) {
     byId.set(field.id, field);
   }
   return Array.from(byId.values());
@@ -88,6 +90,7 @@ function applyCoverStyle(): void {
 function teardownPageEffects(): void {
   syncHiddenStylesheet([]);
   syncCoverStyle(null);
+  syncCollapsedWrappers([]);
   markOwnMutation(() => {
     for (const node of Array.from(document.querySelectorAll('[data-jfv-hidden="true"]'))) {
       node.removeAttribute('data-jfv-hidden');
@@ -493,6 +496,10 @@ async function render(fields: FieldMeta[], skipToggleRemount = false): Promise<v
       }
 
     });
+    syncCollapsedWrappers([
+      ...fields.filter((f) => !f.protected && hiddenSet.has(f.id)).map((f) => f.containerNode),
+      ...hiddenSectionNodes,
+    ]);
   } catch {
     // Never let a render-cycle failure crash the content script.
   }

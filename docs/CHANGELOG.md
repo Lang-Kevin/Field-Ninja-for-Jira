@@ -4,7 +4,9 @@ Format: gruppiert nach Feature/Milestone, nicht nach Einzel-Commit. Commit-Hashe
 
 ## [Unreleased]
 
-Hand-off build `0.4.5` (`manifest.json`/`package.json`).
+Hand-off build `0.4.6` (`manifest.json`/`package.json`).
+
+- fix(scan): field detection migrated to Jira's new work-item issue layout. Toggles were misplaced on the new issue view and missing in the search/board preview; now one toggle per field row, none on Summary/Status/linked items, and search and board preview work via the new preview panel (`preview-panels.preview-panel` scan root). Custom-field and app-section prefs carry over; system-field prefs from the old layout do not (ids differ). Service-desk issues keep the legacy scanner (1db1aa7, b64696f, 518adae, 6a20df1; e2e d8c4da5, c3d3b0e).
 
 - feat(panels): JSM incident main-column panels hideable per issue type as whole panels — `main:similar-incidents` (Similar incidents), `main:ops-expert` (Ops Expert (Accelerate incident resolution)), `main:forms` (Forms); fixed English labels, testid anchors, container = the panel's anonymous slot wrapper (structural walk: first ancestor whose parent has ≥5 children, ≤8 levels; slot holding another panel's anchor, a protected field, or being `<body>` is rejected). Scanner hits inside these slots are dropped, so the Similar-incidents chevron toggle and the 5 Forms sub-toggles are gone; their old prefs are not migrated (f877671, 0414cb0).
 - fix(layout): hidden content no longer leaves margin gaps (e.g. 48px instead of 24px above Activity with Forms hidden): rendered 0-height ancestors of hidden containers (≤6 levels) get `data-jfv-collapsed="true"` → `margin-top/bottom: 0`; re-measured every render (unmarked when content returns), skipped inside `display:none` subtrees, cleared on teardown (a0207ce).

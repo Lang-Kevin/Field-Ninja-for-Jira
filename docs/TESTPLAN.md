@@ -107,6 +107,23 @@ implements the same driver interface and calls `runChecks`.
 | 19 | `chrome.storage.sync` holds no `jiraFieldVisibility:v1` / `:v2` / `:v3` key | HR-3 |
 | 20 | non-eligible URL (`https://<host>/wiki` or `/jira/settings`) → 0 toggles, no `[jfv]` error | HR-17 |
 
+### 5a. Running against an existing tenant (`--tenant=<file>`)
+
+`npm run e2e:local` runs the suite read-only against any existing Jira site
+(no seeding). Config is the gitignored `tests/tenant.local.json`, shape:
+`host`, `autoLogin`, `e2e.projects`, `projects.<KEY>.sampleIssues`
+(e.g. `<your-site>.atlassian.net`, issue `ABC-1`). Auto-login is off for any
+`--tenant` file unless it sets `"autoLogin": true`.
+
+- Two checks cover the new work-item layout: `21 no toggle in linked items`
+  and `22 toggle names the field`. Checks 4 and 5 are tightened (one toggle per
+  field row; none on Summary/Status). The first project's first sample issue
+  should have linked work items so check 21 is exercised.
+- Firefox against a non-seeded tenant needs
+  `node scripts/e2e-firefox.mjs --headed --tenant=<file>` once for a manual login.
+- Last verified (2026-12-17, new layout): Chrome 22/22 (check 18 skipped, no
+  cover image). Firefox not run against the new layout.
+
 ## 6. Known constraints
 
 - Chrome ≥137 ignores `--load-extension` on installed Chrome, so Chrome for

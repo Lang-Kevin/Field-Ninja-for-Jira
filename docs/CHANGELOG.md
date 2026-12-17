@@ -4,8 +4,12 @@ Format: gruppiert nach Feature/Milestone, nicht nach Einzel-Commit. Commit-Hashe
 
 ## [Unreleased]
 
-Hand-off build `0.4.6` (`manifest.json`/`package.json`).
+Hand-off build `0.4.7` (`manifest.json`/`package.json`).
 
+- fix(scan): old-layout service-desk issues — rich-text and select fields in the main column had no toggle of their own (one toggle sat on the whole tab content); each now gets its own container. A container is no longer widened past a block that holds another custom field or another Jira per-field wrapper (covers custom fields and Jira's per-field wrapper; other label-less system fields are unchanged).
+- fix(scan): old-layout service-desk issues — no toggles on unnamed "panel" chrome (side panel, avatar, breadcrumb, expand button); the request details block is one hideable panel `Request details` (`main:request-details`).
+- note(prefs): the service-desk request-details panel now has the fixed id `main:request-details`; a hide saved for it under its old generated id no longer applies and must be set again.
+- note(prefs): panels without any text label (icon-only chrome) no longer get a toggle; a hide saved for such an element no longer applies.
 - chore(e2e): seeded test site retired; seed script and committed tenant file removed; e2e runs against `tests/tenant.local.json` (template `tests/tenant.example.json`).
 - fix(scan): field detection migrated to Jira's new work-item issue layout. Toggles were misplaced on the new issue view and missing in the search/board preview; now one toggle per field row, none on Summary/Status/linked items, and search and board preview work via the new preview panel (`preview-panels.preview-panel` scan root). Custom-field and app-section prefs carry over, provided the issue type resolves to the same id as before (prefs are stored per issue type); system-field prefs from the old layout do not (ids differ). Service-desk issues keep the legacy scanner (1db1aa7, b64696f, 518adae, 6a20df1; e2e d8c4da5, c3d3b0e).
 - fix(scan): final review wave. Our own eye toggle no longer ends up inside Jira's Agents button (clicking it also opened Agents); no section is auto-hidden on the new layout any more (an app whose title had not rendered yet could be hidden although the user never hid it); an old-layout issue inside the preview panel keeps its narrower `issue-layout` scan root (scan-root order: modal, `issue-layout`, preview panel); `scripts/pw-real.mjs` only auto-logs-in on the tenant file's own host, never on a host given on the command line.

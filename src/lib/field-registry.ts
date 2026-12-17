@@ -10,7 +10,7 @@
  */
 
 import type { FieldMeta, TabMeta } from '../types/field-meta';
-import { deriveFieldId, normalizeLabel, hashString } from './field-id';
+import { deriveFieldId, normalizeLabel, hashString, CUSTOM_FIELD_TOKEN_RE } from './field-id';
 import { JIRA_SELECTORS } from './jira-selectors';
 import {
   appIdFromTestid,
@@ -169,6 +169,32 @@ const PROTECTED_TESTID_SELECTOR = PROTECTED_TESTID_SUBSTRINGS.map(
 /** Max levels to walk up via parentElement when searching for a container. */
 const MAX_CONTAINER_WALK = 6;
 
+const customFieldToken = (el: Element) =>
+  (el.getAttribute('data-testid')?.match(CUSTOM_FIELD_TOKEN_RE) ?? el.getAttribute('id')?.match(CUSTOM_FIELD_TOKEN_RE))?.[0];
+
+/** Jira's own per-field wrapper (also on tokenless system fields such as components). */
+const FIELD_WRAPPER_SELECTOR = '[data-component-selector*="field-heading-field-wrapper"]';
+
+/**
+ * Whether `p` holds a field other than `originNode`: a different custom field
+ * (by customfield_N token, from data-testid or id) or another Jira per-field
+ * wrapper. A container that does is shared chrome (e.g. a whole tab), never one
+ * field's row. Other tokenless, wrapper-less siblings are ignored: they're parts
+ * of one field (labels read-view + edit button) that legitimately share a row.
+ */
+function hasForeignField(p: Element, originNode: Element): boolean {
+  const own = customFieldToken(originNode);
+  return (
+    Array.from(p.querySelectorAll(FIELD_SELECTOR)).some((m) => {
+      const t = customFieldToken(m);
+      return !!t && t !== own;
+    }) ||
+    Array.from(p.querySelectorAll(FIELD_WRAPPER_SELECTOR)).some(
+      (w) => !w.contains(originNode) && !originNode.contains(w)
+    )
+  );
+}
+
 /**
  * Whether a LABEL_SELECTOR match found within `scope` genuinely belongs to
  * `originNode` — the field whose container/label is currently being
@@ -182,7 +208,9 @@ const MAX_CONTAINER_WALK = 6;
 function isGenuineLabelMatch(labelEl: Element, originNode: Element, scope: Element): boolean {
   if (labelEl.tagName !== 'LABEL') {
     try {
-      if (labelEl.matches(FIELD_SELECTOR)) {
+      // A heading testid `...customfield_N.label` is the label of field N itself.
+      const own = customFieldToken(labelEl);
+      if (labelEl.matches(FIELD_SELECTOR) && !(own && own === customFieldToken(originNode))) {
         // A non-<label> LABEL_SELECTOR match (e.g. a `[data-testid*="label"]`
         // div) that ALSO matches FIELD_SELECTOR is itself a field's own value
         // node (e.g. "issue-field-labels"), not evidence of a labeled row —
@@ -262,6 +290,9 @@ export function findContainer(node: Element): Element {
       let p: Element | null = node.parentElement;
       for (let i = 0; i < MAX_CONTAINER_WALK && p; i++) {
         try {
+          // Stop before a container that also holds another field: climbing
+          // past it would make the whole shared block this field's container.
+          if (hasForeignField(p, node)) break;
           if (!p.matches(SORTABLE_CHROME_EXCLUDE_SELECTOR) && hasGenuineLabel(p, node)) {
             return p;
           }
@@ -277,6 +308,8 @@ export function findContainer(node: Element): Element {
   }
   return node.parentElement ?? node;
 }
+
+const FALLBACK_LABEL = 'unknown field';
 
 /**
  * Derive a human-readable label for a field element. Tries, in order:
@@ -330,7 +363,7 @@ function deriveLabel(el: Element): string {
     // ignore and fall through
   }
 
-  return 'unknown field';
+  return FALLBACK_LABEL;
 }
 
 /**
@@ -619,6 +652,9 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
   if (isWorkItemLayout(scope)) return listWorkItemPanels(scope);
   const byId = new Map<string, FieldMeta>();
+  // Anchors of main panels listMainPanels actually emits here; only those are skipped below.
+  const emitted = new Set(listMainPanels(scope).map((m) => m.id));
+  const emittedAnchors = JIRA_SELECTORS.mainPanels.filter((m) => emitted.has(m.id)).map((m) => m.anchor).join(', ');
 
   let candidates: Element[] = [];
   try {
@@ -648,6 +684,14 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
       if (!isApp && el.matches(SORTABLE_CHROME_EXCLUDE_SELECTOR)) {
         continue;
       }
+      // Emitted by listMainPanels (fixed label, stable id) — never also generically.
+      if (emittedAnchors && el.matches(emittedAnchors)) {
+        continue;
+      }
+      // Images/buttons are never a panel container (e.g. avatar--image, expand-button).
+      if (el.tagName === 'IMG' || el.tagName === 'BUTTON') {
+        continue;
+      }
       // Stable app id: drop envId (changes per environment), keep appId + moduleKey.
       const app = appIdFromTestid(el.getAttribute('data-testid') ?? '');
       const title = isApp ? el.querySelector(JIRA_SELECTORS.panelTitle)?.textContent?.trim() : '';
@@ -656,6 +700,12 @@ export function listPanels(root?: ParentNode): FieldMeta[] {
         continue;
       }
       const label = title || deriveLabel(el);
+      // Un-nameable chrome matched only by the substring "panel" (side-panel
+      // container, avatar wrappers, breadcrumb): skipped; the observer re-scans
+      // if a label renders later.
+      if (!isApp && label === FALLBACK_LABEL) {
+        continue;
+      }
       const id = app ?? deriveFieldId(el, label);
 
       // ponytail: climb to parent only when it wraps the panel title sibling
@@ -722,9 +772,13 @@ const MAIN_SLOT_MAX_WALK = 8; // anchor -> slot depth observed: forms 1, similar
 const MAIN_STACK_MIN_CHILDREN = 5; // live stack has 19 children; panel-internal ancestors <= 2
 
 /**
- * Main-column JSM panels (Similar incidents, Ops Expert, Forms). node = anchor,
- * containerNode = slot: first ancestor (incl. anchor) whose parent is the wide
- * panel stack. Slot containing another entry's anchor is rejected.
+ * Main-column JSM panels (Similar incidents, Ops Expert, Forms, Request details).
+ * node = anchor, containerNode = slot: climbing from the anchor, the highest
+ * ancestor that holds no field outside the anchor, stopping at the first
+ * ancestor whose parent is the wide panel stack (>= MAIN_STACK_MIN_CHILDREN
+ * children). Protected fields are exempt from the field check: withMainPanels
+ * rejects a slot that swallows one. Slot containing another entry's anchor is
+ * rejected.
  */
 export function listMainPanels(root?: ParentNode): FieldMeta[] {
   const scope = root ?? document;
@@ -733,11 +787,18 @@ export function listMainPanels(root?: ParentNode): FieldMeta[] {
     try {
       const node = scope.querySelector(anchor);
       if (!(node instanceof HTMLElement)) continue;
-      let slot: HTMLElement | null = node;
-      for (let i = 0; i < MAIN_SLOT_MAX_WALK && slot; i++, slot = slot.parentElement) {
-        if ((slot.parentElement?.childElementCount ?? 0) >= MAIN_STACK_MIN_CHILDREN) break;
+      let slot: HTMLElement = node;
+      let ok = false;
+      for (let i = 0; i < MAIN_SLOT_MAX_WALK; i++) {
+        const parent = slot.parentElement;
+        if (!parent || parent === document.body || parent === document.documentElement) break;
+        if (parent.childElementCount >= MAIN_STACK_MIN_CHILDREN || holdsOtherField(parent, node)) {
+          ok = true;
+          break;
+        }
+        slot = parent;
       }
-      if (!slot || (slot.parentElement?.childElementCount ?? 0) < MAIN_STACK_MIN_CHILDREN) continue;
+      if (!ok) continue;
       found.push({ id, label, node, slot });
     } catch {
       continue;
@@ -746,6 +807,13 @@ export function listMainPanels(root?: ParentNode): FieldMeta[] {
   return found
     .filter((a) => !found.some((b) => b !== a && a.slot.contains(b.node)))
     .map(({ id, label, node, slot }) => ({ id, label, node, containerNode: slot, protected: false }));
+}
+
+/** Whether `el` holds a non-protected field element outside `anchor`. */
+function holdsOtherField(el: Element, anchor: Element): boolean {
+  return Array.from(el.querySelectorAll(FIELD_SELECTOR)).some(
+    (m) => !anchor.contains(m) && !m.matches(PROTECTED_TESTID_SELECTOR)
+  );
 }
 
 /** Surviving `main` (slots that are not body/html and hold no protected field) + every `others` entry outside them. */

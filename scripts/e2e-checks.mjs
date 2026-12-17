@@ -65,17 +65,40 @@ export async function runChecks(d, tenant) {
   await d.click(popup, '#activate-button');
   await d.wait(issue, SETTLE);
   const nToggles = await d.count(issue, TOGGLE);
-  // Work-item layout row rule: 4-segment work-item-field.* testid that contains its own
-  // `.label` descendant (same first three segments); outermost matches only.
-  // Inlined per evalPage call (page functions are serialised, no closures).
+  // Work-item layout row rule (label-first): rows = `work-item-field.<t>.<id>.label` outside linked items;
+  // container = nearest ancestor (<=6 up) that is or contains the state element `<P>.<state>`
+  // (holds `<P>.value-container`); if it also holds another field's label, the state element itself.
+  // One page function (serialised, no closures); checks 4 and 22 both read its result.
   const rowStats = await d.evalPage(issue, () => {
     if (!document.querySelector('[data-testid="work-item-layout.columns"]')) return null;
-    const rows = [...document.querySelectorAll('[data-testid^="work-item-field."]')].filter((el) => {
-      const p = el.getAttribute('data-testid').split('.');
-      return p.length === 4 && !!el.querySelector(`[data-testid="${p.slice(0, 3).join('.')}.label"]`);
-    });
-    const outer = rows.filter((r) => !rows.some((o) => o !== r && o.contains(r)));
-    return { rows: outer.length, withToggle: outer.filter((r) => r.querySelector('.jfv-field-toggle')).length };
+    const SUB = ['label', 'value-container', 'tag-group', 'trailing-actions', 'label-reveal'];
+    const linked = '[data-testid="linked-work-items.linked-work-items"]';
+    const all = [...document.querySelectorAll('[data-testid^="work-item-field."]')].filter((e) => !e.closest(linked));
+    const seg = (e) => e.getAttribute('data-testid').split('.');
+    const labels = all.filter((e) => seg(e).length === 4 && seg(e)[3] === 'label');
+    const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+    let withToggle = 0;
+    let named = 0;
+    for (const l of labels) {
+      const P = seg(l).slice(0, 3).join('.');
+      const S = all.find((e) => seg(e).length === 4 && e.getAttribute('data-testid').startsWith(P + '.') && !SUB.includes(seg(e)[3]) && e.querySelector(`[data-testid="${P}.value-container"]`));
+      let c = null;
+      if (S) {
+        let cur = l.parentElement;
+        for (let i = 0; i < 6 && cur && cur !== document.body; i++, cur = cur.parentElement) {
+          if (cur === S || cur.contains(S)) { c = cur; break; }
+        }
+        if (c && labels.some((o) => !o.getAttribute('data-testid').startsWith(P + '.') && c.contains(o))) c = S;
+      }
+      const t = c && c.querySelector('.jfv-field-toggle');
+      if (!t) continue;
+      withToggle++;
+      const cl = l.cloneNode(true);
+      cl.querySelectorAll('.jfv-field-toggle').forEach((x) => x.remove());
+      const text = norm(cl.textContent);
+      if (text !== '' && norm(t.getAttribute('aria-label')).includes(text)) named++;
+    }
+    return { rows: labels.length, withToggle, named };
   });
   check(
     '4 activation applies without reload',
@@ -107,27 +130,8 @@ export async function runChecks(d, tenant) {
   if (linked === null) skip('21 no toggle in linked items', 'issue has no linked-items block');
   else check('21 no toggle in linked items', linked === 0, `${linked} toggles`);
 
-  const named = await d.evalPage(issue, () => {
-    if (!document.querySelector('[data-testid="work-item-layout.columns"]')) return null;
-    const rows = [...document.querySelectorAll('[data-testid^="work-item-field."]')].filter((el) => {
-      const p = el.getAttribute('data-testid').split('.');
-      return p.length === 4 && !!el.querySelector(`[data-testid="${p.slice(0, 3).join('.')}.label"]`);
-    });
-    const outer = rows.filter((r) => !rows.some((o) => o !== r && o.contains(r)));
-    const ok = outer.filter((r) => {
-      const t = r.querySelector('.jfv-field-toggle');
-      const lbl = r.querySelector(`[data-testid="${r.getAttribute('data-testid').split('.').slice(0, 3).join('.')}.label"]`);
-      if (!t || !lbl) return false;
-      const c = lbl.cloneNode(true);
-      c.querySelectorAll('.jfv-field-toggle').forEach((x) => x.remove());
-      const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
-      const text = norm(c.textContent);
-      return text !== '' && norm(t.getAttribute('aria-label')).includes(text);
-    }).length;
-    return { rows: outer.length, ok };
-  });
-  if (named === null) skip('22 toggle names the field', 'old layout (no work-item-layout.columns)');
-  else check('22 toggle names the field', named.rows > 0 && named.ok === named.rows, `${named.ok}/${named.rows} rows`);
+  if (rowStats === null) skip('22 toggle names the field', 'old layout (no work-item-layout.columns)');
+  else check('22 toggle names the field', rowStats.rows > 0 && rowStats.named === rowStats.rows, `${rowStats.named}/${rowStats.rows} rows`);
 
   await d.click(issue, TOGGLE);
   await d.wait(issue, 2500);

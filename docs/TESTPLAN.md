@@ -119,7 +119,7 @@ implements the same driver interface and calls `runChecks`.
 
 - Two checks cover the new work-item layout: `21 no toggle in linked items`
   and `22 toggle names the field`. Check 4 additionally asserts, on the new layout, that there is at least
-  one field row and every field row has a toggle (`rowsWithToggle === rows`);
+  one field row and every field row has a toggle (`rowsWithToggle === rows`). A row is found from its `work-item-field.<type>.<id>.label` (outside linked items); its container is the nearest ancestor (max 6 up) that is or contains the state element holding `<P>.value-container` (label inside the row, or beside it in an anonymous row; if that row holds another field's label, the state element itself). A label with no container counts as a row without a toggle;
   check 5 asserts that Summary/Status containers carry none. The first project's first sample issue
   should have linked work items so check 21 is exercised.
 - Firefox against a non-seeded tenant needs

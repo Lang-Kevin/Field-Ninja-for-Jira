@@ -12,34 +12,62 @@ export function isWorkItemLayout(root: ParentNode): boolean {
   }
 }
 
-/** One FieldMeta per field row (4-segment testid + a `.label` child); keyed on the label, not the state. */
+const SUB_PARTS = new Set(['label', 'value-container', 'tag-group', 'trailing-actions', 'label-reveal']);
+const MAX_UP = 6;
+
+function fieldParts(el: Element): string[] | null {
+  const tid = el.getAttribute('data-testid') ?? '';
+  const p = tid.split('.');
+  return p.length === 4 && tid.startsWith(PREFIX) ? p : null;
+}
+
+/**
+ * One FieldMeta per field, found from its label (`work-item-field.<type>.<id>.label`). The state
+ * element S (`P.<state>`, holds `P.value-container`) is `node`; the container is the nearest
+ * ancestor-or-self of the label that is or contains S: S itself (label inside) or the anonymous
+ * row (label in a preceding sibling branch). If that row also holds another field's label it is
+ * too wide, so S is used instead (the label stays visible, nothing foreign is hidden).
+ */
 export function listWorkItemFields(root: ParentNode): FieldMeta[] {
   const out: FieldMeta[] = [];
   try {
-    const rows: HTMLElement[] = [];
-    for (const el of Array.from(root.querySelectorAll<HTMLElement>(W.fieldRowPrefix))) {
+    const all = Array.from(root.querySelectorAll<HTMLElement>(W.fieldRowPrefix)).filter((el) => !el.closest(W.linkedItems));
+    const labels = all.filter((el) => fieldParts(el)?.[3] === 'label');
+    const seen = new Set<HTMLElement>();
+    for (const labelEl of labels) {
       try {
-        const tid = el.getAttribute('data-testid') ?? '';
-        const parts = tid.split('.');
-        if (parts.length !== 4 || !tid.startsWith(PREFIX)) continue;
-        if (el.closest(W.linkedItems)) continue;
-        const labelEl = Array.from(el.querySelectorAll<HTMLElement>(W.fieldRowPrefix)).find(
-          (c) => c.getAttribute('data-testid') === `${PREFIX}${parts[1]}.${parts[2]}.label`,
-        );
-        if (!labelEl) continue;
-        // outermost only: relies on querySelectorAll document order (ancestors before descendants)
-        if (rows.some((r) => r.contains(el))) continue;
-        rows.push(el);
+        const parts = fieldParts(labelEl)!;
+        const P = parts.slice(0, 3).join('.');
         const fieldId = parts[2];
+        const S = all.find((el) => {
+          const p = fieldParts(el);
+          return !!p && el.getAttribute('data-testid')!.startsWith(`${P}.`) && !SUB_PARTS.has(p[3]) && el.querySelector(`[data-testid="${P}.value-container"]`) !== null;
+        });
+        if (!S) continue;
+        let container: HTMLElement | null = null;
+        let cur = labelEl.parentElement;
+        for (let i = 0; i < MAX_UP && cur && cur !== root && (root as Node).contains(cur); i++, cur = cur.parentElement) {
+          if (cur === S || cur.contains(S)) {
+            container = cur;
+            break;
+          }
+        }
+        if (!container) continue;
+        const foreign = labels.some((l) => !l.getAttribute('data-testid')!.startsWith(`${P}.`) && container!.contains(l));
+        if (foreign) container = S;
+        if (seen.has(container)) continue;
+        seen.add(container);
+        const clone = labelEl.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll('.jfv-field-toggle').forEach((t) => t.remove());
         out.push({
           id: /^customfield_\d+$/.test(fieldId) ? `id_${fieldId}` : `fld:${fieldId}`,
-          label: labelEl.textContent?.trim() || fieldId,
-          node: el,
-          containerNode: el,
+          label: clone.textContent?.trim() || fieldId,
+          node: S,
+          containerNode: container,
           protected: fieldId === 'summary' || fieldId === 'status',
         });
       } catch {
-        /* skip row */
+        /* skip label */
       }
     }
   } catch {

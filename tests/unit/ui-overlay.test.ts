@@ -38,3 +38,25 @@ describe('mountFieldToggle compact', () => {
     }
   });
 });
+
+describe('mountFieldToggle click isolation', () => {
+  it('does not let the click reach Jira handlers on the container or its parent', () => {
+    const parent = document.createElement('div');
+    const containerNode = document.createElement('div');
+    parent.appendChild(containerNode);
+    document.body.appendChild(parent);
+    const inner = vi.fn();
+    const outer = vi.fn();
+    containerNode.addEventListener('click', inner);
+    parent.addEventListener('click', outer);
+    const onCommit = vi.fn();
+    mountFieldToggle('h', { id: 'f1', label: 'L', containerNode, protected: false } as any, 'P', '1', false, onCommit);
+    const btn = containerNode.querySelector('.jfv-field-toggle') as HTMLButtonElement;
+    const before = btn.getAttribute('aria-label');
+    btn.click();
+    expect(inner).not.toHaveBeenCalled();
+    expect(outer).not.toHaveBeenCalled();
+    expect(onCommit).toHaveBeenCalledWith('f1', true);
+    expect(btn.getAttribute('aria-label')).not.toBe(before);
+  });
+});

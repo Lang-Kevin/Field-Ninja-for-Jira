@@ -494,7 +494,7 @@ describe('work-item layout dispatch', () => {
 
   it('uses the work-item scanner when the layout marker is present', () => {
     loadFixtureIntoDom('jira-work-item-full.html');
-    expect(listFields(document)).toHaveLength(6);
+    expect(listFields(document)).toHaveLength(8);
     expect(listPanels(document).map((m) => m.id)).toContain('app:app-1/mod-a');
     expect(listControls(document).map((m) => m.id).sort()).toEqual(['ctl:ai-agents', 'ctl:rovo']);
     expect(listSections(document)).toHaveLength(0);

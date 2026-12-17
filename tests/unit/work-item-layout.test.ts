@@ -23,8 +23,30 @@ describe('work-item-layout scanner', () => {
     expect(f.map((m) => m.id).sort()).toEqual([
       'fld:duedate', 'fld:reporter',
       'id_customfield_10001', 'id_customfield_10002', 'id_customfield_10003', 'id_customfield_10004',
+      'id_customfield_10005', 'id_customfield_10006',
     ]);
-    for (const m of f) expect(m.containerNode.getAttribute('data-testid')).toMatch(/^work-item-field\.[^.]+\.[^.]+\.[^.]+$/);
+  });
+  it('label inside (variant A): container is the state element', () => {
+    const m = listWorkItemFields(document).find((x) => x.id === 'fld:duedate')!;
+    expect(m.containerNode).toBe(m.node);
+    expect(m.containerNode.getAttribute('data-testid')).toBe('work-item-field.date.duedate.admin-pinned-field');
+  });
+  it('label beside (variant B): container is the anonymous row', () => {
+    const m = listWorkItemFields(document).find((x) => x.id === 'fld:reporter')!;
+    const label = document.querySelector('[data-testid="work-item-field.user.reporter.label"]')!;
+    expect(m.node.getAttribute('data-testid')).toBe('work-item-field.user.reporter.admin-pinned-field');
+    expect(m.containerNode.getAttribute('data-testid')).toBeNull();
+    expect(m.containerNode.contains(label)).toBe(true);
+    expect(m.containerNode.contains(m.node)).toBe(true);
+    expect(m.containerNode.querySelectorAll('label')).toHaveLength(1);
+  });
+  it('too-wide row (two fields share one parent): each uses its own state element', () => {
+    const f = listWorkItemFields(document);
+    const a = f.find((x) => x.id === 'id_customfield_10005')!;
+    const b = f.find((x) => x.id === 'id_customfield_10006')!;
+    expect(a.containerNode).toBe(a.node);
+    expect(b.containerNode).toBe(b.node);
+    expect(a.containerNode).not.toBe(b.containerNode);
   });
   it('labels come from the row label child', () => {
     expect(listWorkItemFields(document).find((m) => m.id === 'fld:reporter')!.label).toBe('Field A');
@@ -37,7 +59,7 @@ describe('work-item-layout scanner', () => {
     }
   });
   it('ignores label/value/tag/trailing/drag-handle sub-elements', () => {
-    expect(listWorkItemFields(document)).toHaveLength(6);
+    expect(listWorkItemFields(document)).toHaveLength(8); // label-reveal and other sub-parts are not fields
   });
   it('ids pass export validation', () => {
     const ids = listWorkItemFields(document).map((m) => m.id);

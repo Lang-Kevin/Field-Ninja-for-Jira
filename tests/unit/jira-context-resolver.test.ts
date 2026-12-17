@@ -285,7 +285,7 @@ describe('preview-panel root', () => {
     setLocation(p, q);
     const root = getIssueRoot() as Element;
     expect(root.getAttribute('data-testid')).toBe(PANEL);
-    expect(listFields(root)).toHaveLength(6);
+    expect(listFields(root)).toHaveLength(8);
   });
 
   it('is an empty fragment without the panel, and document on /browse/', () => {

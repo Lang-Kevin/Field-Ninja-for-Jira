@@ -39,8 +39,8 @@ describe('work-item layout', () => {
   it('1. toggles every field row, panel and control, none in summary/status/linked items', async () => {
     const page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
     try {
-      // 6 field rows + 3 panels (app-1, dev, automation) + 2 controls
-      expect(await toggleCount(page)).toBe(11);
+      // 8 field rows + 3 panels (app-1, dev, automation) + 2 controls
+      expect(await toggleCount(page)).toBe(13);
       const bad = await page.$$eval(
         '.jfv-field-toggle',
         (b) =>
@@ -68,11 +68,44 @@ describe('work-item layout', () => {
       page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
       await page.waitForFunction(
         () => {
-          const row = document.querySelector('[data-testid="work-item-field.multi-select.customfield_10001.admin-pinned-field"]');
+          // label-beside row: the anonymous parent of the state element is the container
+          const row = document.querySelector('[data-testid="work-item-field.multi-select.customfield_10001.admin-pinned-field"]')?.parentElement;
           return !!row && getComputedStyle(row).display === 'none';
         },
         { timeout: 5000 },
       );
+    } finally {
+      await page?.close();
+      const clean = await ctx.browser.newPage();
+      await clean.goto(`chrome-extension://${ctx.extensionId}/popup.html`);
+      await clean.evaluate(() => chrome.storage.sync.remove('jiraFieldVisibility:v4:localhost:TEST'));
+      await clean.close();
+    }
+  }, TIMEOUT);
+
+  it('2a. a hidden label-beside row hides its label too; neighbours stay visible', async () => {
+    const seed = await ctx.browser.newPage();
+    await seed.goto(`chrome-extension://${ctx.extensionId}/popup.html`);
+    await seed.evaluate(() =>
+      chrome.storage.sync.set({ 'jiraFieldVisibility:v4:localhost:TEST': { unknown: ['id_customfield_10001'] } }),
+    );
+    await seed.close();
+    let page: Page | undefined;
+    try {
+      page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
+      const label = '[data-testid="work-item-field.multi-select.customfield_10001.label"]';
+      await page.waitForFunction(
+        (l) => {
+          const row = document.querySelector(l)?.parentElement?.parentElement;
+          return !!row && getComputedStyle(row).display === 'none';
+        },
+        { timeout: 5000 },
+        label,
+      );
+      expect(await page.$eval(label, (e) => (e as HTMLElement).offsetParent)).toBeNull();
+      const vis = (id: string) => page!.$eval(`[data-testid$=".${id}.label"]`, (e) => (e as HTMLElement).offsetParent !== null);
+      expect(await vis('reporter')).toBe(true);
+      expect(await vis('duedate')).toBe(true);
     } finally {
       await page?.close();
       const clean = await ctx.browser.newPage();
@@ -134,7 +167,7 @@ describe('work-item layout', () => {
   it('4. preview panel: decoy rows outside the panel get no toggle', async () => {
     const page = await open(previewUrl('jira-work-item-preview.html'));
     try {
-      expect(await toggleCount(page)).toBe(11);
+      expect(await toggleCount(page)).toBe(13);
       const outside = await page.$$eval(
         '.jfv-field-toggle',
         (b) => b.filter((t) => !t.closest('[data-testid="preview-panels.preview-panel"]')).length,

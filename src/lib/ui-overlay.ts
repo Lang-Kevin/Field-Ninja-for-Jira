@@ -93,7 +93,12 @@ export function mountFieldToggle(
   button.textContent = hidden ? EYE_CLOSED_GLYPH : EYE_OPEN_GLYPH;
   button.classList.toggle(FIELD_TOGGLE_HIDDEN_CLASS, hidden);
 
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (event) => {
+    // The container can be a clickable Jira element (a field row with role="button", or the
+    // Agents <button> itself, which has no wrapper): a toggle click must not open the editor
+    // or the Agents panel.
+    event.stopPropagation();
+    event.preventDefault();
     hidden = !hidden;
     commitFieldVisibility(host, field, projectKey, issueTypeId, hidden, onCommit);
     markOwnMutation(() => {

@@ -116,12 +116,13 @@ export async function runChecks(d, tenant) {
     const outer = rows.filter((r) => !rows.some((o) => o !== r && o.contains(r)));
     const ok = outer.filter((r) => {
       const t = r.querySelector('.jfv-field-toggle');
-      const lbl = r.querySelector('.label');
+      const lbl = r.querySelector(`[data-testid="${r.getAttribute('data-testid').split('.').slice(0, 3).join('.')}.label"]`);
       if (!t || !lbl) return false;
       const c = lbl.cloneNode(true);
       c.querySelectorAll('.jfv-field-toggle').forEach((x) => x.remove());
-      const text = (c.textContent ?? '').trim();
-      return text !== '' && (t.getAttribute('aria-label') ?? '').includes(text);
+      const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+      const text = norm(c.textContent);
+      return text !== '' && norm(t.getAttribute('aria-label')).includes(text);
     }).length;
     return { rows: outer.length, ok };
   });

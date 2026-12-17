@@ -52,11 +52,11 @@
 |---|---|---|
 | `src/types/prefs.ts` | Key-Bau + Storage-Konstanten; einzige Stelle, die Key-Format kennt (`:16-44`) | Key-Format an anderer Stelle duplizieren |
 | `src/types/messages.ts` | `GET_FIELDS`-Message + `GetFieldsResponse {onIssuePage, issueTypeId, projectKey, host, fields}`; `PopupFieldInfo {id, label, hidden}` als DOM-freies Popup-Format; einziger Message-Typ des Projekts (`ExtensionMessage = GetFieldsMessage`) (`messages.ts:1-25`) | einen zweiten Message-Typ einführen |
-| `src/lib/jira-context-resolver.ts` | Kontext (`host/projectKey/issueKey/issueTypeId`), Scan-Root (`getIssueRoot`, Reihenfolge: altes Modal, Preview-Panel `preview-panels.preview-panel`, altes `issue-layout`), SPA-Watcher, `isEligibleUrl`; wirft nie (`:21-49,176-343`) | werfen; `document` statt Scan-Root lesen |
+| `src/lib/jira-context-resolver.ts` | Kontext (`host/projectKey/issueKey/issueTypeId`), Scan-Root (`getIssueRoot`, Reihenfolge: altes Modal, altes `issue-layout`, Preview-Panel `preview-panels.preview-panel`), SPA-Watcher, `isEligibleUrl`; wirft nie (`:21-49,176-343`) | werfen; `document` statt Scan-Root lesen |
 | `src/lib/storage-service.ts` | **einziges** Gateway zu `chrome.storage`; Serialisierung + Write-Seq-Metadaten (`:14-31`) | von woanders direkt auf `chrome.storage.sync` zugreifen |
 | `src/lib/export-schema.ts` | reine Validierung der Exportdatei (`validateExport`, `ExportFileV1`, `EXPORT_FORMAT`) | `chrome.*` aufrufen |
 | `src/lib/field-registry.ts` | DOM→`FieldMeta[]` via `listFields`/`listPanels`/`listTabs`/`listSections`/`listUndetectedCandidates`, plus `findContainer` (Container-Auflösung); setzt den `protected`-Flag (`:177-597`) | Protected-Felder unmarkiert lassen |
-| `src/lib/work-item-layout.ts` | Whitelist-Scanner für das neue Jira-Issue-Layout (`work-item-layout.columns`): Feldzeilen, App-Sektionen, `sec:dev`/`sec:automation`, Agents-/Rovo-Controls, Apps-Sektion; dazu die geteilten Helfer `appIdFromTestid` und `rovoControl`. `field-registry.ts` delegiert dorthin, wenn der Scan-Root `work-item-layout.columns` enthält, sonst läuft der Legacy-Scanner | Selektoren per Label-/aria-Text matchen; Legacy-Scanner auf dem neuen Layout laufen lassen |
+| `src/lib/work-item-layout.ts` | Whitelist-Scanner für das neue Jira-Issue-Layout (`work-item-layout.columns`): Feldzeilen, App-Sektionen, `sec:dev`/`sec:automation`, Agents-/Rovo-Controls (keine Sektions-Auto-Ausblendung); dazu die geteilten Helfer `appIdFromTestid` und `rovoControl`. `field-registry.ts` delegiert dorthin, wenn der Scan-Root `work-item-layout.columns` enthält, sonst läuft der Legacy-Scanner | Selektoren per Label-/aria-Text matchen; Legacy-Scanner auf dem neuen Layout laufen lassen |
 | `src/lib/field-id.ts` | stabile Feld-ID über Re-Renders: `normalizeLabel`, `hashString`, `deriveFieldId(node, label, opts?)` (`:7-63`) | ID von DOM-Reihenfolge abhängig machen |
 | `src/lib/visibility-engine.ts` | reine Berechnung (`computeVisibilityDiff`, `computeHiddenTabs`, `computeHiddenSelectors`, `computeHiddenSections`) + DOM-Schreiben (`writeHiddenAttr`, `syncHiddenStylesheet`, `syncCoverStyle`, `toggleField`) (`:31-240`) | protected Felder ausblenden |
 | `src/lib/ui-overlay.ts` | `mountFieldToggle(host, field, projectKey, issueTypeId, hidden, onCommit)`, gibt Cleanup-Funktion zurück; verweigert Mount für `field.protected` (`:71-81`) | Toggle für protected Felder mounten |
@@ -136,8 +136,9 @@ Anmerkung: `applyVisibility` existiert nicht mehr (entfernt in `09fe599`, s. `do
 - **Neues Work-Item-Layout, akzeptierte Lücken**:
   - „Open in coding tool"- und „Improve"-Controls werden nicht erkannt.
   - Beschreibungs-Tabs werden nicht automatisch ausgeblendet (kein `aria-controls`).
-  - System-Feld-Prefs des alten Layouts gelten nicht weiter (IDs unterscheiden sich: `fld:<fieldId>`); Custom-Field-Prefs (`id_customfield_<n>`) und App-Sektions-Prefs (`app:<appId>/<moduleKey>`) bleiben gültig.
-  - Geleerte Feldgruppen (`pinned-fields-section`) werden nicht automatisch ausgeblendet: `content-entry.ts` schlüsselt den Sektionszustand nach `data-testid`, und diese Gruppen teilen sich eine Test-ID. `listWorkItemSections` liefert daher nur die Apps-Sektion.
+  - System-Feld-Prefs des alten Layouts gelten nicht weiter (IDs unterscheiden sich: `fld:<fieldId>`); Custom-Field-Prefs (`id_customfield_<n>`) und App-Sektions-Prefs (`app:<appId>/<moduleKey>`) bleiben gültig, sofern der Issue-Type auf dieselbe ID wie zuvor auflöst (Prefs liegen pro Issue-Type).
+  - Ein Issue im alten Layout innerhalb des neuen Preview-Panels behält den engeren `issue-layout`-Root (Scan-Root-Reihenfolge Modal → `issue-layout` → Preview-Panel).
+  - Geleerte Feldgruppen (`pinned-fields-section`) werden nicht automatisch ausgeblendet: `content-entry.ts` schlüsselt den Sektionszustand nach `data-testid`, und diese Gruppen teilen sich eine Test-ID. Auch die Apps-Sektion wird nicht automatisch ausgeblendet: das wäre auch eine App, deren Titel noch nicht gerendert ist und die der Nutzer nie ausgeblendet hat. `listWorkItemSections` liefert daher auf dem neuen Layout nichts.
   - Service-Desk-Issues rendern weiter das alte Layout und nutzen den Legacy-Scanner unverändert.
 
 ## 10. Test-Contract (was welche Invariante schützt)
@@ -150,7 +151,7 @@ Anmerkung: `applyVisibility` existiert nicht mehr (entfernt in `09fe599`, s. `do
 - Unit/Integration `work-item-layout` (`tests/unit/work-item-layout.test.ts`, `tests/integration/work-item-layout.test.ts`): Zeilen-Scanner (eine Zeile pro Feld, keine Summary/Status/verlinkte Work Items), ID-Kompatibilität für Custom-Fields und App-Sektionen, Preview-Panel-Root, Dispatch Neu- vs. Legacy-Layout.
 - Integration (Puppeteer): laufen durch das **echte** Gate, Activations werden im Harness geseedet (`tests/integration/setup.ts:49-73`); frisches Profil pro Datei, `fileParallelism: false`.
 - Manuell nur über **Claude for Chrome** (echtes Profil + geladene `dist/`); `agent-browser` untauglich (`CLAUDE.md`).
-- Real-Tenant-E2E (Chrome + Firefox, `fieldninjaforjira.atlassian.net`): deckt Aktivierung, Per-Issue-Type-Isolation, Scope-Isolation, Settings und Chrome/Firefox-Build-Parität ab; siehe `docs/TESTPLAN.md`.
+- Real-Tenant-E2E (Chrome + Firefox, gegen den geseedeten Tenant `fieldninjaforjira.atlassian.net` oder jede per `--tenant=<file>` angegebene Site): deckt Aktivierung, Per-Issue-Type-Isolation, Scope-Isolation, Settings und Chrome/Firefox-Build-Parität ab; siehe `docs/TESTPLAN.md`.
 
 ## 11. Änderungspolitik
 - Spec-Änderung = eigener Commit, Begründung in `docs/CHANGELOG.md`.

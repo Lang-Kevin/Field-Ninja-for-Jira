@@ -7,13 +7,13 @@ export const JIRA_SELECTORS = {
   ],
   // Linked-issue cards inside the panel (skipped when reading the panel's own type).
   issueLineCard: '[data-testid*="issue-line-card"]',
-  // Issue detail scope: board modal, then the preview panel (new layout), then issue-layout (navigator).
+  // Issue detail scope: board modal, then issue-layout (navigator / old layout), then the preview panel (new layout).
   issueDetailPanel: [
     '[data-testid="issue.views.issue-details.issue-modal.modal-dialog"]',
     '[data-testid*="issue-modal.modal-dialog"]',
-    '[data-testid="preview-panels.preview-panel"]',
     '[data-testid="issue.views.issue-details.issue-layout.issue-layout"]',
     '[data-testid*="issue-details.issue-layout"]',
+    '[data-testid="preview-panels.preview-panel"]',
   ],
   // Field row/section container markers.
   containerMarker:

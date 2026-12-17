@@ -40,6 +40,8 @@ const argv = process.argv.slice(2);
 const KEEP = argv.includes('--keep');
 const host = argv.filter((a) => !a.startsWith('--'))[0] ?? tenant.host;
 const ORIGIN = `https://${host}`;
+// Never type auth.json credentials into a site other than the tenant file's host.
+const allowAutoLogin = autoLogin && host === tenant.host;
 
 // Real Jira is served over https://*.atlassian.net, which the shipped manifest
 // already matches — no widened copy of dist/ needed here, unlike pw-verify.mjs.
@@ -81,7 +83,7 @@ let ctx = await launch(!argv.includes('--headed'));
     await lp.goto(`${ORIGIN}/jira/your-work`, { waitUntil: 'domcontentloaded' });
 
     // Foreign tenant: never type auth.json credentials there.
-    const autoLoggedIn = autoLogin && await loginIfNeeded({
+    const autoLoggedIn = allowAutoLogin && await loginIfNeeded({
       page: lp,
       hasSession: () => hasSession(ctx),
       sleep: (ms) => lp.waitForTimeout(ms),
@@ -97,7 +99,7 @@ let ctx = await launch(!argv.includes('--headed'));
     if (!autoLoggedIn) {
       // ponytail: Beleg, woran der Auto-Login hing (Account-Chooser? MFA? Captcha?).
       await lp.screenshot({ path: path.join(ROOT, 'login-debug.png') }).catch(() => {});
-      console.log(autoLogin ? '>>> Auto-Login griff nicht — Screenshot: login-debug.png\n' : '>>> Warte auf manuellen Login im Fenster.\n');
+      console.log(allowAutoLogin ? '>>> Auto-Login griff nicht — Screenshot: login-debug.png\n' : '>>> Warte auf manuellen Login im Fenster.\n');
       const deadline = Date.now() + 600000;
       while (!(await hasSession(ctx))) {
         if (Date.now() > deadline) {

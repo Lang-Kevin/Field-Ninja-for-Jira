@@ -107,7 +107,7 @@ export function listWorkItemControls(root: ParentNode): FieldMeta[] {
     const btn = root.querySelector<HTMLElement>(W.agentsButton);
     if (btn) {
       const p = btn.parentElement;
-      const box = p && p.querySelectorAll('button').length === 1 ? p : btn;
+      const box = p && p.querySelectorAll('button:not(.jfv-field-toggle)').length === 1 ? p : btn;
       out.push({ id: 'ctl:ai-agents', label: 'Agents', node: box, containerNode: box, compact: true });
     }
     const rovo = rovoControl(root);
@@ -119,14 +119,11 @@ export function listWorkItemControls(root: ParentNode): FieldMeta[] {
 }
 
 /**
- * Apps section only. Section state in content-entry is keyed by data-testid, and the
- * pinned-fields-section groups share one testid (hiding one would hide all); `details` is
- * excluded too: its "Show more details" button reveals unrendered fields.
+ * No section auto-hide on the new layout. Section state in content-entry is keyed by
+ * data-testid; field groups share one test id, and auto-hiding the Apps section when every
+ * *titled* app is hidden would also hide an app whose title has not rendered yet, which the
+ * user never hid.
  */
-export function listWorkItemSections(root: ParentNode): HTMLElement[] {
-  try {
-    return Array.from(root.querySelectorAll<HTMLElement>(`[data-testid="${SIDEBAR_PREFIX}apps"]`));
-  } catch {
-    return [];
-  }
+export function listWorkItemSections(_root: ParentNode): HTMLElement[] {
+  return [];
 }

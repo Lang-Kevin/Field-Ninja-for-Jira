@@ -82,6 +82,31 @@ describe('work-item layout', () => {
     }
   }, TIMEOUT);
 
+  it('2b. hiding the titled app hides only its section; the apps wrapper and the untitled app stay', async () => {
+    const seed = await ctx.browser.newPage();
+    await seed.goto(`chrome-extension://${ctx.extensionId}/popup.html`);
+    await seed.evaluate(() =>
+      chrome.storage.sync.set({ 'jiraFieldVisibility:v4:localhost:TEST': { unknown: ['app:app-1/mod-a'] } }),
+    );
+    await seed.close();
+    let page: Page | undefined;
+    try {
+      page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
+      const app = (n: number) => `section[data-testid$="extension/app-${n}/env-${n}/static/mod-${n === 1 ? 'a' : 'b'}"]`;
+      await page.waitForFunction((s) => getComputedStyle(document.querySelector(s)!).display === 'none', { timeout: 5000 }, app(1));
+      await new Promise((r) => setTimeout(r, 600));
+      const d = (sel: string) => page!.$eval(sel, (e) => getComputedStyle(e).display);
+      expect(await d(app(2))).not.toBe('none');
+      expect(await d('[data-testid="work-item-layout.layout-sidebar.reorder-section.apps"]')).not.toBe('none');
+    } finally {
+      await page?.close();
+      const clean = await ctx.browser.newPage();
+      await clean.goto(`chrome-extension://${ctx.extensionId}/popup.html`);
+      await clean.evaluate(() => chrome.storage.sync.remove('jiraFieldVisibility:v4:localhost:TEST'));
+      await clean.close();
+    }
+  }, TIMEOUT);
+
   it('3. hiding every row of the second group leaves the first group, both groups and details visible', async () => {
     const page = await open(ctx.fixtureUrl('jira-work-item-full.html'));
     try {

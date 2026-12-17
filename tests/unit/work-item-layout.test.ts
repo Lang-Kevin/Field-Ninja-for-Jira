@@ -73,11 +73,16 @@ describe('work-item-layout scanner', () => {
     expect(c.find((m) => m.id === 'ctl:rovo')!.containerNode).toBe(rovoBtn.parentElement);
     expect(c.find((m) => m.id === 'ctl:ai-agents')!.containerNode).toBe(agentsBtn.parentElement);
   });
-  it('sections = exactly the apps section; never field groups or details', () => {
-    const s = listWorkItemSections(document).map((e) => e.getAttribute('data-testid'));
-    expect(s).toEqual(['work-item-layout.layout-sidebar.reorder-section.apps']);
-    expect(s).not.toContain('work-item-dynamic-field-mapper.pinned-fields-section');
-    expect(s).not.toContain('work-item-layout.layout-sidebar.reorder-section.details');
+  it('our own toggle inside the Agents container does not flip it to the button', () => {
+    const before = listWorkItemControls(document).find((m) => m.id === 'ctl:ai-agents')!.containerNode;
+    const tgl = document.createElement('button');
+    tgl.className = 'jfv-field-toggle';
+    before.appendChild(tgl);
+    expect(listWorkItemControls(document).find((m) => m.id === 'ctl:ai-agents')!.containerNode).toBe(before);
+    expect(before.tagName).not.toBe('BUTTON');
+  });
+  it('no section auto-hide on the new layout', () => {
+    expect(listWorkItemSections(document)).toEqual([]);
   });
   it('field rows inside linked items are ignored', () => {
     expect(document.querySelector('[data-testid="linked-work-items.linked-work-items"] [data-testid$="customfield_10009.label"]')).not.toBeNull();

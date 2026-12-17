@@ -304,11 +304,11 @@ describe('preview-panel root', () => {
     expect((getIssueRoot() as Element).getAttribute('data-testid')).toBe('issue.views.issue-details.issue-modal.modal-dialog');
   });
 
-  it('scopes to the preview panel with an old-layout body and still scans the legacy field', () => {
+  it('keeps the narrower issue-layout root for an old-layout body inside the preview and still scans the legacy field', () => {
     loadFixtureIntoDom('jira-work-item-preview-legacy.html');
     setLocation('/issues', '?selectedIssue=ABC-1');
     const root = getIssueRoot() as Element;
-    expect(root.getAttribute('data-testid')).toBe('preview-panels.preview-panel');
+    expect(root.getAttribute('data-testid')).toContain('issue-details.issue-layout');
     expect(listFields(root)).toHaveLength(1);
   });
 });

@@ -497,7 +497,7 @@ describe('work-item layout dispatch', () => {
     expect(listFields(document)).toHaveLength(6);
     expect(listPanels(document).map((m) => m.id)).toContain('app:app-1/mod-a');
     expect(listControls(document).map((m) => m.id).sort()).toEqual(['ctl:ai-agents', 'ctl:rovo']);
-    expect(listSections(document)).toHaveLength(1);
+    expect(listSections(document)).toHaveLength(0);
   });
 
   it('keeps the legacy scanner on the old layout', () => {

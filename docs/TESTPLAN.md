@@ -6,7 +6,7 @@ Reference doc for the real-tenant e2e layer added on `test/cross-browser-e2e`
 **Status (2026-08-14):**
 
 - **Chrome: green.** `npm run e2e:chrome` runs headless and reports
-  `chrome: 20/20 passed` (check 18 SKIPs until the cover image of §2 exists).
+  `chrome: 22/22 passed` (check 18 SKIPs until the cover image of §2 exists).
 - **Firefox: runs via geckodriver.** WebDriver-BiDi (the former Puppeteer
   runner) refuses every navigation to `moz-extension://…`, so
   `scripts/e2e-firefox.mjs` now uses classic WebDriver (`selenium-webdriver`).
@@ -24,7 +24,7 @@ Reference doc for the real-tenant e2e layer added on `test/cross-browser-e2e`
 |---|---|---|---|---|
 | Unit | Vitest, happy-dom | pure logic (`storage-service`, `jira-context-resolver`) | storage isolation, URL-eligibility matrix, key/scope logic | anything DOM/browser-runtime |
 | Integration | Puppeteer, static fixtures | unpacked `dist/` against `tests/fixtures/*.html` | content-script behaviour against a controlled DOM shape | Jira's real, changing markup; Firefox build |
-| Real-tenant e2e | Playwright-core (Chrome) / Selenium + geckodriver (Firefox) | unpacked `dist/` + `dist-firefox/` against `fieldninjaforjira.atlassian.net` | end-to-end behaviour on live Jira DOM, Chrome/Firefox build parity | anything not covered by the 20 checks below (§5) |
+| Real-tenant e2e | Playwright-core (Chrome) / Selenium + geckodriver (Firefox) | unpacked `dist/` + `dist-firefox/` against `fieldninjaforjira.atlassian.net` | end-to-end behaviour on live Jira DOM, Chrome/Firefox build parity | anything not covered by the 22 checks below (§5) |
 
 ## 2. One-time setup
 
@@ -78,7 +78,7 @@ npm run e2e:firefox  # Firefox, real tenant, headless after first login
 npm run e2e          # build + build:firefox, then both runners
 ```
 
-## 5. The 20 checks
+## 5. The 22 checks
 
 Shared between browsers via `scripts/e2e-checks.mjs`; each browser launcher
 (`scripts/pw-real.mjs` for Chrome, `scripts/e2e-firefox.mjs` for Firefox)
@@ -106,6 +106,8 @@ implements the same driver interface and calls `runChecks`.
 | 18 | settings: `shrinkCover=true, coverHeightPx=40` → `#jfv-cover-style` exists and its text contains `40px` (skipped with a printed SKIP if the tenant has no cover image) | shrink-cover |
 | 19 | `chrome.storage.sync` holds no `jiraFieldVisibility:v1` / `:v2` / `:v3` key | HR-3 |
 | 20 | non-eligible URL (`https://<host>/wiki` or `/jira/settings`) → 0 toggles, no `[jfv]` error | HR-17 |
+| 21 | new work-item layout: no `.jfv-field-toggle` inside the linked-work-items block (skipped if the issue has none) | §4 |
+| 22 | new work-item layout: every field row's toggle `aria-label` contains the row's label text (skipped on the old layout) | §4 |
 
 ### 5a. Running against an existing tenant (`--tenant=<file>`)
 
@@ -116,8 +118,9 @@ implements the same driver interface and calls `runChecks`.
 `--tenant` file unless it sets `"autoLogin": true`.
 
 - Two checks cover the new work-item layout: `21 no toggle in linked items`
-  and `22 toggle names the field`. Checks 4 and 5 are tightened (one toggle per
-  field row; none on Summary/Status). The first project's first sample issue
+  and `22 toggle names the field`. Check 4 additionally asserts, on the new layout, that there is at least
+  one field row and every field row has a toggle (`rowsWithToggle === rows`);
+  check 5 asserts that Summary/Status containers carry none. The first project's first sample issue
   should have linked work items so check 21 is exercised.
 - Firefox against a non-seeded tenant needs
   `node scripts/e2e-firefox.mjs --headed --tenant=<file>` once for a manual login.
@@ -155,7 +158,7 @@ implements the same driver interface and calls `runChecks`.
 ## 7. Manual fallback checklist
 
 Use when automation is blocked (e.g. `browser.installExtension` broken, or
-before the one-time login has happened). Same 20 checks, phrased as human
+before the one-time login has happened). Same checks 1-20, phrased as human
 steps against the real tenant with `dist/` (Chrome) or `dist-firefox/`
 (Firefox, via `about:debugging` → Load Temporary Add-on) loaded:
 

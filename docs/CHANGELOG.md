@@ -8,6 +8,7 @@ Hand-off build `0.4.5` (`manifest.json`/`package.json`).
 
 - feat(panels): JSM incident main-column panels hideable per issue type as whole panels — `main:similar-incidents` (Similar incidents), `main:ops-expert` (Ops Expert (Accelerate incident resolution)), `main:forms` (Forms); fixed English labels, testid anchors, container = the panel's anonymous slot wrapper (structural walk: first ancestor whose parent has ≥5 children, ≤8 levels; slot holding another panel's anchor, a protected field, or being `<body>` is rejected). Scanner hits inside these slots are dropped, so the Similar-incidents chevron toggle and the 5 Forms sub-toggles are gone; their old prefs are not migrated (f877671, 0414cb0).
 - fix(layout): hidden content no longer leaves margin gaps (e.g. 48px instead of 24px above Activity with Forms hidden): rendered 0-height ancestors of hidden containers (≤6 levels) get `data-jfv-collapsed="true"` → `margin-top/bottom: 0`; re-measured every render (unmarked when content returns), skipped inside `display:none` subtrees, cleared on teardown (a0207ce).
+- test(e2e): the real-tenant suite can run read-only against an existing Jira site via `--tenant=<file>` (`npm run e2e:local`, gitignored `tests/tenant.local.json`); project keys and sample issues come from the tenant file, `auth.json` auto-login is off for any `--tenant` file unless it sets `"autoLogin": true`, and the Chrome login wait no longer dies when the first tab closes.
 
 ## [0.4.4] — 2026-10-13
 

@@ -5,7 +5,7 @@
 // project keys are detected on Next-Gen / JSM projects.
 //
 // Usage:
-//   node scripts/pw-real.mjs [host] [--headed] [--keep]
+//   node scripts/pw-real.mjs [host] [--headed] [--keep] [--tenant=<file>]
 //
 // The projects, issue keys and custom fields come from tests/tenant.json
 // (written by scripts/jira-seed.mjs); the assertions live in e2e-checks.mjs and
@@ -20,6 +20,7 @@
 import { chromium } from 'playwright-core';
 import { runChecks } from './e2e-checks.mjs';
 import { loginIfNeeded } from './e2e-login.mjs';
+import { tenant, autoLogin } from './e2e-tenant.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,8 +35,6 @@ const PROFILE = path.join(ROOT, '.playwright-jira-profile');
 const CHROME =
   process.env.JFV_CHROME ||
   path.join(os.homedir(), '.cache/puppeteer/chrome/win64-150.0.7871.24/chrome-win64/chrome.exe');
-
-const tenant = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/tenant.json'), 'utf8'));
 
 const argv = process.argv.slice(2);
 const KEEP = argv.includes('--keep');
@@ -75,13 +74,14 @@ let ctx = await launch(!argv.includes('--headed'));
   await p.goto(`${ORIGIN}/jira/your-work`, { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(3000);
   if (!(await hasSession(ctx))) {
-    console.log(`\n>>> Kein Login im Profil. Öffne ein Fenster für ${host} und versuche Auto-Login via auth.json.\n>>> Falls das scheitert (MFA/Captcha): bitte im Fenster manuell anmelden (max 10 min).\n`);
+    console.log(`\n>>> Kein Login im Profil. Öffne ein Fenster für ${host} — bitte im Fenster anmelden (max 10 min; Auto-Login via auth.json nur auf dem Test-Tenant).\n`);
     await ctx.close();
     ctx = await launch(false);
     const lp = ctx.pages()[0] ?? (await ctx.newPage());
     await lp.goto(`${ORIGIN}/jira/your-work`, { waitUntil: 'domcontentloaded' });
 
-    const autoLoggedIn = await loginIfNeeded({
+    // Foreign tenant: never type auth.json credentials there.
+    const autoLoggedIn = autoLogin && await loginIfNeeded({
       page: lp,
       hasSession: () => hasSession(ctx),
       sleep: (ms) => lp.waitForTimeout(ms),
@@ -97,7 +97,7 @@ let ctx = await launch(!argv.includes('--headed'));
     if (!autoLoggedIn) {
       // ponytail: Beleg, woran der Auto-Login hing (Account-Chooser? MFA? Captcha?).
       await lp.screenshot({ path: path.join(ROOT, 'login-debug.png') }).catch(() => {});
-      console.log('>>> Auto-Login griff nicht — Screenshot: login-debug.png\n');
+      console.log(autoLogin ? '>>> Auto-Login griff nicht — Screenshot: login-debug.png\n' : '>>> Warte auf manuellen Login im Fenster.\n');
       const deadline = Date.now() + 600000;
       while (!(await hasSession(ctx))) {
         if (Date.now() > deadline) {
@@ -106,7 +106,8 @@ let ctx = await launch(!argv.includes('--headed'));
             'login timeout — auto-login fehlgeschlagen (fehlende/falsche auth.json, MFA oder Captcha?). Mit --headed laufen lassen und manuell anmelden.'
           );
         }
-        await lp.waitForTimeout(3000);
+        // Not lp.waitForTimeout: an SSO flow or the user may close/replace that tab.
+        await new Promise((r) => setTimeout(r, 3000));
       }
     }
     console.log('>>> Angemeldet. Nächster Lauf startet headless.\n');
@@ -148,7 +149,7 @@ try {
     click: (p, sel) => p.locator(sel).first().dispatchEvent('click'),
     text: (p, sel) => p.locator(sel).first().innerText().catch(() => '').then((t) => t.trim()),
     visible: (p, sel) => p.locator(sel).first().isVisible().catch(() => false),
-    evalPage: (p, fn) => p.evaluate(fn),
+    evalPage: (p, fn, arg) => p.evaluate(fn, arg),
     consoleErrors: (p) => errorLog.get(p) ?? [],
     close: (p) => p.close().catch(() => {}),
     refreshPopup: (popup, jiraPage) => readPopup(popup, popupUrl, jiraPage),

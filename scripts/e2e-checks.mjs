@@ -22,11 +22,15 @@ export async function runChecks(d, tenant) {
   };
 
   const ORIGIN = `https://${tenant.host}`;
-  const CM = tenant.projects.FNCM;
-  const TM = tenant.projects.FNTM;
-  const taskKey = CM.sampleIssues.Task;
-  const bugKey = CM.sampleIssues.Bug;
-  const tmKey = TM.sampleIssues.Task;
+  // Two projects: the first needs two sample issues of different types, the second one.
+  const [PK, SK] = tenant.e2e?.projects ?? ['FNCM', 'FNTM'];
+  const CM = tenant.projects[PK]?.sampleIssues;
+  const TM = tenant.projects[SK]?.sampleIssues;
+  if (!CM || !TM) throw new Error(`tenant file lacks projects.${PK}/${SK}.sampleIssues`);
+  const taskKey = CM.Task ?? Object.values(CM)[0];
+  const bugKey = CM.Bug ?? Object.values(CM).find((k) => k !== taskKey);
+  const tmKey = TM.Task ?? Object.values(TM)[0];
+  if (!taskKey || !bugKey || !tmKey) throw new Error(`need two sample issues in ${PK} and one in ${SK}`);
 
   const TOGGLE = '.jfv-field-toggle';
   const HIDDEN = '[data-jfv-hidden]';
@@ -55,7 +59,7 @@ export async function runChecks(d, tenant) {
   await d.refreshPopup?.(popup, issue);
   await d.wait(popup, 800);
   const scope = await d.text(popup, '#scope-label');
-  check('2 project key detected (FNCM)', scope.includes('FNCM'), scope);
+  check(`2 project key detected (${PK})`, scope.includes(PK), scope);
   check('3 popup offers activation', await d.visible(popup, '#activate-button'));
 
   await d.click(popup, '#activate-button');
@@ -111,7 +115,7 @@ export async function runChecks(d, tenant) {
   // A full goto is not an SPA transition. The issue navigator's row links are
   // real in-app links, so clicking one exercises the pushState path.
   const nav = await d.newPage();
-  await d.goto(nav, `${ORIGIN}/issues?jql=${encodeURIComponent(`project=FNCM ORDER BY created ASC`)}`);
+  await d.goto(nav, `${ORIGIN}/issues?jql=${encodeURIComponent(`key=${taskKey}`)}`);
   await d.wait(nav, NAV_SETTLE);
   const rowLink = `a[href*="/browse/${taskKey}"]`;
   if ((await d.count(nav, rowLink)) > 0) {
@@ -149,7 +153,7 @@ export async function runChecks(d, tenant) {
   await d.refreshPopup?.(popup, tm);
   await d.wait(popup, 800);
   const scopeTm = await d.text(popup, '#scope-label');
-  check('13 second project not activated, scope detected', tmToggles0 === 0 && scopeTm.includes('FNTM'), scopeTm);
+  check('13 second project not activated, scope detected', tmToggles0 === 0 && scopeTm.includes(SK), scopeTm);
 
   await d.click(popup, '#activate-button');
   await d.wait(tm, SETTLE);
@@ -167,18 +171,18 @@ export async function runChecks(d, tenant) {
     [...document.querySelectorAll('.jfv-project-heading')].map((h) => h.textContent ?? '')
   );
   const joined = headings.join(' | ');
-  check('15 options lists both projects', joined.includes('FNCM') && joined.includes('FNTM'), joined);
+  check('15 options lists both projects', joined.includes(PK) && joined.includes(SK), joined);
 
   // Two groups on the page — an unscoped click hits the wrong one.
-  const clicked = await d.evalPage(opts, () => {
+  const clicked = await d.evalPage(opts, (sk) => {
     const g = [...document.querySelectorAll('.jfv-project-group')].find((x) =>
-      (x.querySelector('.jfv-project-heading')?.textContent ?? '').includes('FNTM')
+      (x.querySelector('.jfv-project-heading')?.textContent ?? '').includes(sk)
     );
     const btn = g?.querySelector('.jfv-deactivate-btn');
     if (!btn) return false;
     btn.click();
     return true;
-  });
+  }, SK);
   await d.wait(opts, 1500);
   await d.goto(tm, `${ORIGIN}/browse/${tmKey}`);
   await d.wait(tm, SETTLE);
@@ -186,7 +190,7 @@ export async function runChecks(d, tenant) {
   const keysAfterDeact = await scopeKeys();
   check(
     '16 deactivate stops applying but keeps prefs',
-    clicked && tmAfter === 0 && keysAfterDeact.some((k) => k.includes(':FNTM:')),
+    clicked && tmAfter === 0 && keysAfterDeact.some((k) => k.includes(`:${SK}:`)),
     `${tmAfter} toggles, keys: ${keysAfterDeact.join(', ')}`
   );
   await d.close(tm);
